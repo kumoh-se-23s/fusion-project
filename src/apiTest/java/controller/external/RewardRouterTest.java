@@ -27,6 +27,9 @@ import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.StreamSupport;
 
 import static fixture.DonateFixtures.PER_AMOUNT;
@@ -73,6 +76,55 @@ class RewardRouterTest extends ApiTest {
 
     private static List<Long> rewardIds(DataCollectionResponse<RewardData> result) {
         return result.getDatas().stream().map(RewardData::getRewardId).toList();
+    }
+
+    @Test
+    @DisplayName("목표금액은 리워드의 단가와 최대 수량의 합계를 따른다")
+    void purposeAmountTracksRewards() {
+        AppUser maker = createUser();
+        Project project = DonateFixtures.project(maker);
+        Long first = rewardService().createReward(maker.getId(), validRequest(project.getId()).build()).getId();
+        assertEquals(0, new BigDecimal("75000").compareTo(reloadProject(project.getId()).getPurposeAmount()));
+
+        Long second = rewardService().createReward(maker.getId(), validRequest(project.getId())
+                .rewardPerAmount(new BigDecimal("2000")).rewardMaxQuantity(3L).build()).getId();
+        assertEquals(0, new BigDecimal("81000").compareTo(reloadProject(project.getId()).getPurposeAmount()));
+
+        rewardService().updateReward(maker.getId(), first, CreateRewardDataRequest.builder()
+                .rewardPerAmount(new BigDecimal("10000")).rewardMaxQuantity(4L).build());
+        assertEquals(0, new BigDecimal("46000").compareTo(reloadProject(project.getId()).getPurposeAmount()));
+
+        assertThrows(LimitNumberOutException.class, () -> rewardService().updateReward(maker.getId(), first,
+                CreateRewardDataRequest.builder().rewardMaxQuantity(0L).build()));
+        assertEquals(0, new BigDecimal("46000").compareTo(reloadProject(project.getId()).getPurposeAmount()));
+
+        rewardService().deleteReward(maker.getId(), second);
+        assertEquals(0, new BigDecimal("40000").compareTo(reloadProject(project.getId()).getPurposeAmount()));
+        rewardService().deleteReward(maker.getId(), first);
+        assertEquals(0, BigDecimal.ZERO.compareTo(reloadProject(project.getId()).getPurposeAmount()));
+    }
+
+    @Test
+    @DisplayName("같은 프로젝트의 두 리워드를 동시에 수정해도 두 금액이 모두 반영된다")
+    void purposeAmountTracksConcurrentUpdates() throws Exception {
+        AppUser maker = createUser();
+        Long projectId = DonateFixtures.project(maker).getId();
+        Long first = rewardService().createReward(maker.getId(), validRequest(projectId).build()).getId();
+        Long second = rewardService().createReward(maker.getId(), validRequest(projectId).build()).getId();
+        CountDownLatch ready = new CountDownLatch(2);
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            var updates = List.of(first, second).stream().map(rewardId -> pool.submit(() -> {
+                ready.countDown();
+                assertTrue(ready.await(10, TimeUnit.SECONDS));
+                rewardService().updateReward(maker.getId(), rewardId,
+                        CreateRewardDataRequest.builder().rewardMaxQuantity(2L).build());
+                return null;
+            })).toList();
+            for (var update : updates) {
+                update.get(15, TimeUnit.SECONDS);
+            }
+        }
+        assertEquals(0, new BigDecimal("60000").compareTo(reloadProject(projectId).getPurposeAmount()));
     }
 
     @Nested
