@@ -361,7 +361,7 @@ public class RewardService extends BaseService {
     }
 
     private Project findProjectForUpdate(Long projectId) {
-        return projectRepository.findByIdForUpdate(projectId)
+        return rewardRepository.findProjectForRewardChange(projectId)
                 .orElseThrow(() -> new NotFoundException("프로젝트를 찾을 수 없습니다."));
     }
 
@@ -379,7 +379,7 @@ public class RewardService extends BaseService {
         for (Reward reward : rewardRepository.findByProjectId(projectId)) {
             total = total.add(reward.getRewardPerAmount().multiply(BigDecimal.valueOf(reward.getMaxQuantity())));
         }
-        projectRepository.updateByPurposeAmount(projectId, total)
+        projectRepository.update(projectId, Map.of("purposeAmount", total, "updatedAt", LocalDateTime.now()))
                 .orElseThrow(() -> new TransactionException("프로젝트 목표금액 갱신에 실패했습니다."));
     }
 

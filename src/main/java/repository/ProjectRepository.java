@@ -5,7 +5,6 @@ import model.domain.AppUser;
 import model.domain.Category;
 import model.domain.DenyProject;
 import model.domain.Project;
-import repository.manager.LockModeType;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -15,16 +14,6 @@ import java.util.Map;
 import java.util.Optional;
 
 public class ProjectRepository extends BaseRepositoryImpl<Project, Long> {
-    public Optional<Project> findByIdForUpdate(Long projectId) {
-        return Optional.ofNullable(entityManager.findWithLock(Project.class, projectId, LockModeType.PESSIMISTIC_WRITE));
-    }
-
-    public Optional<Project> updateByPurposeAmount(Long projectId, BigDecimal amount) {
-        return update(projectId, Map.of(
-                "purposeAmount", amount,
-                "updatedAt", LocalDateTime.now()
-        ));
-    }
     public Optional<Project> updateByApprove(Long projectId) {
         return update(projectId, Map.of(
                 "state", ProjectState.APPROVED,
