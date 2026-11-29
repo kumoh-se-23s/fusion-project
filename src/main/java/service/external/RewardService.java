@@ -20,6 +20,7 @@ import repository.CategoryRepository;
 import repository.DonateRepository;
 import repository.ProjectRepository;
 import repository.RewardRepository;
+import service.BaseService;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -29,7 +30,7 @@ import java.util.List;
 import java.util.Map;
 
 @RequiredArgsConstructor
-public class RewardService {
+public class RewardService extends BaseService {
 
     private final ProjectRepository projectRepository;
     private final DonateRepository donateRepository;
@@ -42,6 +43,11 @@ public class RewardService {
     public IdResponse createReward(
             Long loginUserId,
             CreateRewardDataRequest request) {
+
+        return tx.execute(() -> createRewardInTransaction(loginUserId, request));
+    }
+
+    private IdResponse createRewardInTransaction(Long loginUserId, CreateRewardDataRequest request) {
 
         if (loginUserId == null || request == null) {
             throw new InvalidRequestException("필수값이 누락됐습니다.");
@@ -76,6 +82,9 @@ public class RewardService {
                     "리워드 수량은 1개 이상이어야 합니다.");
         }
 
+        if (!projectRepository.lockForRewardChange(request.getProjectFk())) {
+            throw new NotFoundException("프로젝트를 찾을 수 없습니다.");
+        }
         Project project = projectRepository
                 .findById(request.getProjectFk())
                 .orElseThrow(() -> new NotFoundException(
@@ -105,6 +114,7 @@ public class RewardService {
                     project.getId());
         }
 
+        projectRepository.recalculatePurposeAmount(project.getId());
         return new IdResponse(result.getId());
     }
 
@@ -210,12 +220,18 @@ public class RewardService {
             Long rewardId,
             CreateRewardDataRequest request) {
 
+        tx.run(() -> updateRewardInTransaction(loginUserId, rewardId, request));
+    }
+
+    private void updateRewardInTransaction(Long loginUserId, Long rewardId, CreateRewardDataRequest request) {
+
         if (loginUserId == null
                 || rewardId == null
                 || request == null) {
             throw new InvalidRequestException("필수값이 누락됐습니다.");
         }
 
+        lockRewardProject(rewardId);
         Reward reward = rewardRepository
                 .findById(rewardId)
                 .orElseThrow(() -> new NotFoundException(
@@ -305,6 +321,9 @@ public class RewardService {
             rewardRepository.update(rewardId, updates)
                     .orElseThrow(() -> new TransactionException(
                             "리워드 수정에 실패했습니다."));
+            if (request.getRewardPerAmount() != null || request.getRewardMaxQuantity() != null) {
+                projectRepository.recalculatePurposeAmount(project.getId());
+            }
         }
     }
 
@@ -315,10 +334,16 @@ public class RewardService {
             Long loginUserId,
             Long rewardId) {
 
+        tx.run(() -> deleteRewardInTransaction(loginUserId, rewardId));
+    }
+
+    private void deleteRewardInTransaction(Long loginUserId, Long rewardId) {
+
         if (loginUserId == null || rewardId == null) {
             throw new InvalidRequestException("필수값이 누락됐습니다.");
         }
 
+        lockRewardProject(rewardId);
         Reward reward = rewardRepository
                 .findById(rewardId)
                 .orElseThrow(() -> new NotFoundException(
@@ -342,7 +367,18 @@ public class RewardService {
             }
         }
 
-        rewardRepository.delete(rewardId);
+        if (!rewardRepository.delete(rewardId)) {
+            throw new TransactionException("리워드 삭제에 실패했습니다.");
+        }
+        projectRepository.recalculatePurposeAmount(project.getId());
+    }
+
+    private void lockRewardProject(Long rewardId) {
+        Long projectId = rewardRepository.lockAndFindProjectId(rewardId)
+                .orElseThrow(() -> new NotFoundException("리워드를 찾을 수 없습니다."));
+        if (!projectRepository.lockForRewardChange(projectId)) {
+            throw new NotFoundException("프로젝트를 찾을 수 없습니다.");
+        }
     }
 
     /**

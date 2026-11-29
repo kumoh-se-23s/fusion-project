@@ -75,6 +75,32 @@ class RewardRouterTest extends ApiTest {
         return result.getDatas().stream().map(RewardData::getRewardId).toList();
     }
 
+    @Test
+    @DisplayName("목표금액은 리워드의 단가와 최대 수량의 합계를 따른다")
+    void purposeAmountTracksRewards() {
+        AppUser maker = createUser();
+        Project project = DonateFixtures.project(maker);
+        Long first = rewardService().createReward(maker.getId(), validRequest(project.getId()).build()).getId();
+        assertEquals(0, new BigDecimal("75000").compareTo(reloadProject(project.getId()).getPurposeAmount()));
+
+        Long second = rewardService().createReward(maker.getId(), validRequest(project.getId())
+                .rewardPerAmount(new BigDecimal("2000")).rewardMaxQuantity(3L).build()).getId();
+        assertEquals(0, new BigDecimal("81000").compareTo(reloadProject(project.getId()).getPurposeAmount()));
+
+        rewardService().updateReward(maker.getId(), first, CreateRewardDataRequest.builder()
+                .rewardPerAmount(new BigDecimal("10000")).rewardMaxQuantity(4L).build());
+        assertEquals(0, new BigDecimal("46000").compareTo(reloadProject(project.getId()).getPurposeAmount()));
+
+        assertThrows(LimitNumberOutException.class, () -> rewardService().updateReward(maker.getId(), first,
+                CreateRewardDataRequest.builder().rewardMaxQuantity(0L).build()));
+        assertEquals(0, new BigDecimal("46000").compareTo(reloadProject(project.getId()).getPurposeAmount()));
+
+        rewardService().deleteReward(maker.getId(), second);
+        assertEquals(0, new BigDecimal("40000").compareTo(reloadProject(project.getId()).getPurposeAmount()));
+        rewardService().deleteReward(maker.getId(), first);
+        assertEquals(0, BigDecimal.ZERO.compareTo(reloadProject(project.getId()).getPurposeAmount()));
+    }
+
     @Nested
     @ApiEndpoint(method = "POST", path = "/reward/projectid")
     @DisplayName("POST /reward/projectid - 리워드 생성")
