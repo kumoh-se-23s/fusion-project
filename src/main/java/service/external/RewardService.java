@@ -103,13 +103,8 @@ public class RewardService extends BaseService {
                     "리워드 저장에 실패했습니다.");
         }
 
-        if (project.getState()
-                == ProjectState.JUST_USER_INPUT) {
-            projectRepository.updateByPending(
-                    project.getId());
-        }
-
-        recalculatePurposeAmount(project.getId());
+        boolean submitForApproval = project.getState() == ProjectState.JUST_USER_INPUT;
+        recalculatePurposeAmount(project.getId(), submitForApproval);
         return new IdResponse(result.getId());
     }
 
@@ -310,7 +305,7 @@ public class RewardService extends BaseService {
                     .orElseThrow(() -> new TransactionException(
                             "리워드 수정에 실패했습니다."));
             if (request.getRewardPerAmount() != null || request.getRewardMaxQuantity() != null) {
-                recalculatePurposeAmount(project.getId());
+                recalculatePurposeAmount(project.getId(), false);
             }
         }
     }
@@ -352,7 +347,7 @@ public class RewardService extends BaseService {
         if (!rewardRepository.delete(rewardId)) {
             throw new TransactionException("리워드 삭제에 실패했습니다.");
         }
-        recalculatePurposeAmount(project.getId());
+        recalculatePurposeAmount(project.getId(), false);
     }
 
     private Reward findReward(Long rewardId) {
@@ -374,12 +369,20 @@ public class RewardService extends BaseService {
         });
     }
 
-    private void recalculatePurposeAmount(Long projectId) {
+    private void recalculatePurposeAmount(Long projectId, boolean submitForApproval) {
         BigDecimal total = BigDecimal.ZERO;
         for (Reward reward : rewardRepository.findByProjectId(projectId)) {
             total = total.add(reward.getRewardPerAmount().multiply(BigDecimal.valueOf(reward.getMaxQuantity())));
         }
-        projectRepository.update(projectId, Map.of("purposeAmount", total, "updatedAt", LocalDateTime.now()))
+
+        Map<String, Object> updates = new HashMap<>();
+        updates.put("purposeAmount", total);
+        updates.put("updatedAt", LocalDateTime.now());
+        if (submitForApproval) {
+            updates.put("state", ProjectState.PENDING_APPROVAL);
+        }
+
+        projectRepository.update(projectId, updates)
                 .orElseThrow(() -> new TransactionException("프로젝트 목표금액 갱신에 실패했습니다."));
     }
 
