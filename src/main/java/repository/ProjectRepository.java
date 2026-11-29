@@ -5,8 +5,7 @@ import model.domain.AppUser;
 import model.domain.Category;
 import model.domain.DenyProject;
 import model.domain.Project;
-import repository.manager.SQLExecutor;
-import repository.manager.transaction.ConnectionHolder;
+import repository.manager.LockModeType;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -16,21 +15,15 @@ import java.util.Map;
 import java.util.Optional;
 
 public class ProjectRepository extends BaseRepositoryImpl<Project, Long> {
-    // 리워드 변경과 목표금액 갱신을 프로젝트 단위로 직렬화한다.
-    public boolean lockForRewardChange(Long projectId) {
-        return !SQLExecutor.query(ConnectionHolder.get(),
-                "SELECT project_id FROM PROJECT WHERE project_id = ? FOR UPDATE",
-                List.of(projectId), rs -> rs.getLong(1)).isEmpty();
+    public Optional<Project> findByIdForUpdate(Long projectId) {
+        return Optional.ofNullable(entityManager.findWithLock(Project.class, projectId, LockModeType.PESSIMISTIC_WRITE));
     }
 
-    public void recalculatePurposeAmount(Long projectId) {
-        int rows = SQLExecutor.update(ConnectionHolder.get(),
-                "UPDATE PROJECT SET purpose_amount = (SELECT COALESCE(SUM(reward_per_amount * reward_max_quantity), 0) " +
-                        "FROM REWARD WHERE project_fk = ?), updated_at = ?, version = version + 1 WHERE project_id = ?",
-                List.of(projectId, LocalDateTime.now(), projectId));
-        if (rows != 1) {
-            throw new exception.TransactionException("프로젝트 목표금액 갱신에 실패했습니다.");
-        }
+    public Optional<Project> updateByPurposeAmount(Long projectId, BigDecimal amount) {
+        return update(projectId, Map.of(
+                "purposeAmount", amount,
+                "updatedAt", LocalDateTime.now()
+        ));
     }
     public Optional<Project> updateByApprove(Long projectId) {
         return update(projectId, Map.of(

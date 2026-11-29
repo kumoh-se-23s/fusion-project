@@ -6,17 +6,8 @@ import java.util.Map;
 import model.domain.AppUser;
 import model.domain.Project;
 import model.domain.Reward;
-import repository.manager.SQLExecutor;
-import repository.manager.transaction.ConnectionHolder;
-import java.util.Optional;
 
 public class RewardRepository extends BaseRepositoryImpl<Reward, Long> {
-
-    public Optional<Long> lockAndFindProjectId(Long rewardId) {
-        return SQLExecutor.query(ConnectionHolder.get(),
-                "SELECT project_fk FROM REWARD WHERE reward_id = ? FOR UPDATE",
-                List.of(rewardId), rs -> rs.getLong(1)).stream().findFirst();
-    }
 
     // 프로젝트로 리워드찾기
     public List<Reward> findByProjectId(Long projectId) {
