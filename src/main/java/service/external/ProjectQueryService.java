@@ -2,9 +2,11 @@ package service.external;
 
 import constant.ProjectSearchType;
 import constant.ProjectState;
+import constant.Role;
 import exception.EmptyImageException;
 import exception.InvalidStateException;
 import exception.NotFoundException;
+import exception.NotMakerException;
 import lombok.RequiredArgsConstructor;
 import model.Serializer;
 import model.domain.*;
@@ -32,6 +34,7 @@ public class ProjectQueryService extends BaseService {
     private final CategoryRepository categoryRepository;
     private final UserRepository userRepository;
     private final DonateRepository donateRepository;
+    private final UserRoleRelationRepository userRoleRelationRepository;
 
     private final static Set<ProjectState> ALLOWED_QUERY_STATE =
             EnumSet.of(
@@ -86,6 +89,11 @@ public class ProjectQueryService extends BaseService {
                             .stream()
                             .findFirst()
                             .orElseThrow(NotFoundException::new);
+                boolean isMaker = userRoleRelationRepository.findByUserId(maker.getId())
+                        .stream().anyMatch(u -> u.getRole().getRole() == Role.MAKER);
+                if (!isMaker) {
+                    throw new NotMakerException();
+                }
             }
 
             Category category = null;
@@ -112,42 +120,50 @@ public class ProjectQueryService extends BaseService {
         });
     }
     public SingleDataResponse<ProjectData> getProject(Long projectId) {
-        Project project = projectRepository.findById(projectId)
-            .orElseThrow(NotFoundException::new);
+        return tx.execute(true, () -> {
+            Project project = projectRepository.findById(projectId)
+                .orElseThrow(NotFoundException::new);
 
-        return new SingleDataResponse<>(
-            Serializer.toData(project, ProjectData.class)
-        );
+            return new SingleDataResponse<>(
+                Serializer.toData(project, ProjectData.class)
+            );
+        });
     }
 
     public DataCollectionResponse<ProjectData> getAllProject(Integer limit) {
-        List<Project> projectList = projectRepository.findAll(limit);
+        return tx.execute(true, () -> {
+            List<Project> projectList = projectRepository.findAll(limit);
 
-        return DataCollectionResponse.<ProjectData>builder()
-                .datas(Serializer.toDataList(projectList, ProjectData.class))
-                .amount((long) projectList.size())
-                .build();
+            return DataCollectionResponse.<ProjectData>builder()
+                    .datas(Serializer.toDataList(projectList, ProjectData.class))
+                    .amount((long) projectList.size())
+                    .build();
+        });
     }
     public DataCollectionResponse<ProjectData> getUserDonateProject(Long userId) {
-        List<Donate> userDonateList = donateRepository.findByUserId(userId);
+        return tx.execute(true, () -> {
+            List<Donate> userDonateList = donateRepository.findByUserId(userId);
 
-        List<Project> projectList = userDonateList.stream()
-                .map(donate -> donate.getReward().getProject())
-                .toList();
+            List<Project> projectList = userDonateList.stream()
+                    .map(donate -> donate.getReward().getProject())
+                    .toList();
 
-        return DataCollectionResponse.<ProjectData>builder()
-                .datas(Serializer.toDataList(projectList, ProjectData.class))
-                .amount((long) projectList.size())
-                .build();
+            return DataCollectionResponse.<ProjectData>builder()
+                    .datas(Serializer.toDataList(projectList, ProjectData.class))
+                    .amount((long) projectList.size())
+                    .build();
+        });
     }
 
     public ImageData getProjectImage(Long projectId) {
-        Project project = projectRepository.findById(projectId)
-                .orElseThrow(NotFoundException::new);
-        if (project.getImgFile() == null || project.getImgFile().length == 0) {
-            throw new EmptyImageException();
-        }
-        return new ImageData(project.getImgFile());
+        return tx.execute(true, () -> {
+            Project project = projectRepository.findById(projectId)
+                    .orElseThrow(NotFoundException::new);
+            if (project.getImgFile() == null || project.getImgFile().length == 0) {
+                throw new EmptyImageException();
+            }
+            return new ImageData(project.getImgFile());
+        });
     }
 
 }

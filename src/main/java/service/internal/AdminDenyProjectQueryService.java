@@ -25,29 +25,40 @@ public class AdminDenyProjectQueryService extends BaseService {
     private final ProjectRepository projectRepository;
 
     public SingleDataResponse<DenyProjectData> getDenyProject(Long denyProjectId) {
-        DenyProject denyProject = denyProjectRepository.findById(denyProjectId)
-                .orElseThrow(NotFoundException::new);
+        return tx.execute(true, () -> {
+            DenyProject denyProject = denyProjectRepository.findById(denyProjectId)
+                    .orElseThrow(NotFoundException::new);
 
-        return new SingleDataResponse<>(
-                Serializer.toData(denyProject, DenyProjectData.class)
-        );
+            return new SingleDataResponse<>(
+                    Serializer.toData(denyProject, DenyProjectData.class)
+            );
+        });
     }
 
     public DataCollectionResponse<DenyProjectData> getAllDenyProject(int limit) {
-        List<DenyProject> denyProjectList = denyProjectRepository.findAll(limit);
+        return tx.execute(true, () -> {
+            List<DenyProject> denyProjectList = denyProjectRepository.findAll(limit);
 
-        return DataCollectionResponse.<DenyProjectData>builder()
-                .datas(Serializer.toDataList(denyProjectList, DenyProjectData.class))
-                .amount((long) denyProjectList.size())
-                .build();
+            return DataCollectionResponse.<DenyProjectData>builder()
+                    .datas(Serializer.toDataList(denyProjectList, DenyProjectData.class))
+                    .amount((long) denyProjectList.size())
+                    .build();
+        });
     }
     public DataCollectionResponse<DenyProjectData> getDenyProjectByProject(Long projectId) {
-        List<DenyProject> denyProjectList = denyProjectRepository.findByProject(projectId);
-
-        return DataCollectionResponse.<DenyProjectData>builder()
-                .datas(Serializer.toDataList(denyProjectList, DenyProjectData.class))
-                .amount((long) denyProjectList.size())
-                .build();
+        return tx.execute(true, () -> {
+            if (projectRepository.isExistById(projectId)) {
+                throw new NotFoundException("Not Found Project");
+            }
+            List<DenyProject> denyProjectList = denyProjectRepository.findByProject(projectId);
+            if (denyProjectList.isEmpty()) {
+                throw new NotFoundException("Not Found Deny Project");
+            }
+            return DataCollectionResponse.<DenyProjectData>builder()
+                    .datas(Serializer.toDataList(denyProjectList, DenyProjectData.class))
+                    .amount((long) denyProjectList.size())
+                    .build();
+        });
     }
 
 }

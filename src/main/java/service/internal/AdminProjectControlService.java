@@ -1,6 +1,7 @@
 package service.internal;
 
 import constant.ProjectState;
+import constant.Role;
 import exception.*;
 import lombok.RequiredArgsConstructor;
 import model.Serializer;
@@ -14,6 +15,7 @@ import service.BaseService;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 
 /**
@@ -29,6 +31,7 @@ public class AdminProjectControlService extends BaseService {
     private final CategoryRepository categoryRepository;
     private final ProjectLikeRepository projectLikeRepository;
     private final UserRoleRelationRepository userRoleRelationRepository;
+    private final UserRoleRepository userRoleRepository;
 
     //4. 관리자가 메이커의 프로젝트 승인
     public IdResponse updateProjectApprove(Long projectId) {
@@ -40,7 +43,21 @@ public class AdminProjectControlService extends BaseService {
             }
             Project approved = projectRepository.updateByApprove(project.getId())
                     .orElseThrow(NotFoundException::new);
-//            UserRoleRelation userRoleRelation = UserRoleRelation.builder()
+
+            boolean isMaker = userRoleRelationRepository.findByUserId(approved.getMaker().getId())
+                        .stream().anyMatch(u -> u.getRole().getRole() == Role.MAKER);
+
+            if (!isMaker) {
+                Optional<UserRole> userRole = userRoleRepository.findByRole(Role.MAKER);
+                userRole.ifPresent(role -> userRoleRelationRepository.create(
+                        UserRoleRelation.builder()
+                                .user(approved.getMaker())
+                                .role(role)
+                                .build()
+                ));
+
+            }
+
             return new IdResponse(approved.getId());
         });
     }

@@ -2,8 +2,10 @@ package service.internal;
 
 import constant.AdminProjectSearchType;
 import constant.ProjectState;
+import constant.Role;
 import exception.InvalidSearchTypeException;
 import exception.NotFoundException;
+import exception.NotMakerException;
 import lombok.RequiredArgsConstructor;
 import model.Serializer;
 import model.domain.*;
@@ -38,6 +40,8 @@ public class AdminProjectQueryService extends BaseService {
     private final CategoryRepository categoryRepository;
     private final RewardRepository rewardRepository;
     private final DonateRepository donateRepository;
+    private final UserRoleRelationRepository userRoleRelationRepository;
+    private final UserRoleRepository userRoleRepository;
 
     public DataCollectionResponse<ProjectData> getAllProject(
             String title,
@@ -59,6 +63,12 @@ public class AdminProjectQueryService extends BaseService {
                             .stream()
                             .findFirst()
                             .orElseThrow(NotFoundException::new);
+                boolean isMaker = userRoleRelationRepository.findByUserId(maker.getId())
+                        .stream().anyMatch(u -> u.getRole().getRole() == Role.MAKER);
+                if (!isMaker) {
+                    throw new NotMakerException();
+                }
+
             }
 
             Category category = null;

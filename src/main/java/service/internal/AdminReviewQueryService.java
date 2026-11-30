@@ -23,20 +23,24 @@ public class AdminReviewQueryService extends BaseService {
     private final ReviewRepository reviewRepository;
 
     public SingleDataResponse<ReviewData> getReview(Long reviewId) {
-        Review review = reviewRepository.findById(reviewId)
-            .orElseThrow(NotFoundException::new);
+        return tx.execute(true, () -> {
+            Review review = reviewRepository.findById(reviewId)
+                .orElseThrow(NotFoundException::new);
 
-        return new SingleDataResponse<>(
-            Serializer.toData(review, ReviewData.class)
-        );
+            return new SingleDataResponse<>(
+                Serializer.toData(review, ReviewData.class)
+            );
+        });
     }
 
     public DataCollectionResponse<ReviewData> getAllReviews(Integer limit) {
-        List<Review> reviewList = reviewRepository.findAll(limit);
+        return tx.execute(true, () -> {
+            List<Review> reviewList = reviewRepository.findAll(limit);
 
-        return DataCollectionResponse.<ReviewData>builder()
-                .datas(Serializer.toDataList(reviewList, ReviewData.class))
-                .amount((long) reviewList.size())
-                .build();
+            return DataCollectionResponse.<ReviewData>builder()
+                    .datas(Serializer.toDataList(reviewList, ReviewData.class))
+                    .amount((long) reviewList.size())
+                    .build();
+        });
     }
 }
