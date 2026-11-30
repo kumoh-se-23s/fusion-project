@@ -85,10 +85,11 @@ public class ReviewCommandService extends BaseService {
                 throw new InvalidUserException();
             }
 
-            if (request.getRating().compareTo(MIN_RATING) < 0 || request.getRating().compareTo(MAX_RATING) > 0) {
-                throw new OutOfRangeException("Rating must be between " + MIN_RATING + " and " + MAX_RATING);
+            if (request.getRating() != null) {
+                if (request.getRating().compareTo(MIN_RATING) < 0 || request.getRating().compareTo(MAX_RATING) > 0) {
+                    throw new OutOfRangeException("Rating must be between " + MIN_RATING + " and " + MAX_RATING);
+                }
             }
-
             Map<String, Object> dtoMap = request.toUpdateMap();
 
             return new IdResponse(

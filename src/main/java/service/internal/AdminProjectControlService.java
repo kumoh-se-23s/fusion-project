@@ -11,6 +11,7 @@ import model.dto.response.IdResponse;
 import repository.*;
 import service.BaseService;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -71,7 +72,10 @@ public class AdminProjectControlService extends BaseService {
 
     public IdResponse editProject(Long projectId, AdminProjectRequest request) {
         return tx.execute(false, () -> {
-            Map<String, Object> dtoMap = request.getRequest().toUpdateMap();
+            Map<String, Object> dtoMap = new HashMap<>();
+            if (request.getRequest() != null) {
+                dtoMap.putAll(request.getRequest().toUpdateMap());
+            }
             if (request.getCategoryId() != null) {
                 Category category = categoryRepository.findById(request.getCategoryId())
                         .orElseThrow(NotFoundException::new);
