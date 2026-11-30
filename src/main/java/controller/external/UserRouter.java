@@ -4,10 +4,12 @@ import auth.CurrentUser;
 import com.minihttp.core.route.BaseRouter;
 import com.minihttp.core.route.annotation.Depends;
 import com.minihttp.core.route.annotation.Get;
+import com.minihttp.core.route.annotation.Header;
 import com.minihttp.core.route.annotation.Patch;
 import com.minihttp.core.route.annotation.Path;
 import com.minihttp.core.route.annotation.Post;
 import com.minihttp.core.route.annotation.Query;
+import model.dto.request.user.CreateSocialUserRequest;
 import model.dto.request.user.LocalSignUpRequest;
 import model.dto.request.user.UpdateUserRequest;
 import model.dto.response.IdResponse;
@@ -15,6 +17,7 @@ import model.dto.response.TokenResponse;
 import model.dto.response.account.AvailableResponse;
 import model.dto.response.user.MyInfoResponse;
 import model.dto.response.user.UserPublicResponse;
+import service.external.SocialAuthService;
 import service.external.UserService;
 
 /**
@@ -22,10 +25,12 @@ import service.external.UserService;
  */
 public class UserRouter extends BaseRouter {
     private final UserService userService;
+    private final SocialAuthService socialAuthService;
 
-    public UserRouter(UserService userService) {
+    public UserRouter(UserService userService, SocialAuthService socialAuthService) {
         super("/user");
         this.userService = userService;
+        this.socialAuthService = socialAuthService;
     }
 
     /**
@@ -36,6 +41,16 @@ public class UserRouter extends BaseRouter {
     @Post("/local-register")
     public TokenResponse localSignUp(LocalSignUpRequest request) {
         return userService.localSignUp(request);
+    }
+
+    /**
+     * 소셜 회원가입 (POST /user/social-register?key={key}) <br>
+     * 콜백이 key와 같은 값으로 심은 social_signup_key 쿠키가 있어야 한다 (프론트는 credentials 포함으로 요청)
+     */
+    @Post("/social-register")
+    public TokenResponse socialSignUp(@Query("key") String key, CreateSocialUserRequest request,
+                                      @Header(value = "cookie", required = false) String cookie) {
+        return socialAuthService.socialSignUp(key, request, cookie);
     }
 
     /**
