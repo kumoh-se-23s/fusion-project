@@ -16,6 +16,7 @@ import repository.UserRepository;
 import repository.UserRoleRelationRepository;
 import repository.UserRoleRepository;
 import service.BaseService;
+import util.CookieUtil;
 import util.RedisUtil;
 
 public class SocialAuthService extends BaseService {
@@ -49,11 +50,19 @@ public class SocialAuthService extends BaseService {
      * 소셜 로그인 콜백에서 처음 온 유저면 key를 받아 회원가입 화면으로 간다. 그 화면에서 추가 정보를 받아 가입시킨다 <br>
      * 유저(APP_USERS)와 소셜 계정(SOCIAL_ACCOUNT)을 함께 만들고 기본 권한(USER)을 준 뒤, 바로 로그인된 토큰을 돌려준다
      *
-     * @param key     콜백에서 받은 회원가입 키 (10분 동안만 유효, 없거나 만료면 401)
-     * @param request 소셜 계정으로 받을 수 없는 추가 정보 (닉네임 필수)
+     * @param key          콜백에서 받은 회원가입 키 (10분 동안만 유효, 없거나 만료면 401)
+     * @param request      소셜 계정으로 받을 수 없는 추가 정보 (닉네임 필수)
+     * @param cookieHeader 요청의 Cookie 헤더. 콜백이 key와 같은 값으로 심은 쿠키(social_signup_key)가 있어야 한다
      * @return TokenResponse access / refresh 토큰
+     * @throws UnauthorizedException 쿠키가 없거나 key와 다름 (다른 사람이 보낸 회원가입 링크를 연 경우, 401)
      */
-    public TokenResponse socialSignUp(String key, CreateSocialUserRequest request) {
+    public TokenResponse socialSignUp(String key, CreateSocialUserRequest request, String cookieHeader) {
+        //다른 사람이 자기 소셜 계정으로 받은 회원가입 링크를 보내 오면, 내 정보(주소, 전화번호)가 그 사람의 소셜 계정에 묶인다
+        //콜백이 이 브라우저에 심은 쿠키와 key가 같을 때만 가입시킨다
+        if (!CookieUtil.matches(cookieHeader, AuthService.SIGNUP_KEY_COOKIE_NAME, key)) {
+            throw new UnauthorizedException();
+        }
+
         if (request.getNickname() == null || request.getNickname().isBlank()) {
             throw new InvalidRequestException("닉네임은 꼭 입력해야 합니다");
         }
