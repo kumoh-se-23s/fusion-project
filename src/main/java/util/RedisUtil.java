@@ -41,6 +41,16 @@ public class RedisUtil {
         }
     }
 
+    /**
+     * 값을 꺼내면서 바로 지운다 (Redis GETDEL, Redis 6.2 이상 필요) <br>
+     * get 후 delete를 따로 하면 동시에 온 두 요청이 모두 값을 읽을 수 있다. 일회용 키(state, 소셜 로그인 키)는 이 메서드로 꺼낸다
+     */
+    public Optional<String> getAndDelete(RedisKey redisKey, Object key) {
+        try (Jedis jedis = getPool().getResource()) {
+            return Optional.ofNullable(jedis.getDel(redisKey.getFormat() + key + " : "));
+        }
+    }
+
     public void delete(RedisKey redisKey, Object userId) {
         try (Jedis jedis = getPool().getResource()) {
             jedis.del(redisKey.getFormat() + userId + " : ");
