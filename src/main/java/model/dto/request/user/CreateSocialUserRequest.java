@@ -15,7 +15,6 @@ import model.dto.request.Request;
 @AllArgsConstructor
 @NoArgsConstructor
 public class CreateSocialUserRequest extends Request {
-    //DB에서 필수(nullable = false)라 꼭 받아야 한다
     private String nickname;
 
     private String address;
