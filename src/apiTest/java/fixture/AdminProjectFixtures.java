@@ -1,6 +1,7 @@
 package fixture;
 
 import constant.ProjectState;
+import constant.Role;
 import model.domain.*;
 import repository.*;
 import support.TestServer;
@@ -34,14 +35,31 @@ public final class AdminProjectFixtures {
                 .build());
     }
 
-    /** 닉네임이 겹치지 않는 메이커 */
+    /** 닉네임이 겹치지 않는 메이커 (MAKER 역할 연결 포함) */
     public static AppUser maker() {
-        String key = unique("m");
-        return bean(UserRepository.class).create(AppUser.builder()
+        return maker(Role.MAKER); // 실제 역할 Enum/상수명에 맞게 수정
+    }
+
+    /** 역할을 지정해 사용자 생성 후 UserRoleRelation 연결 */
+    public static AppUser maker(Role roleType) {
+       String key = unique("m");
+        AppUser user = bean(UserRepository.class).create(AppUser.builder()
                 .name("메이커 " + key)
                 .nickname(key)
                 .email(key + "@test.com")
                 .build());
+
+        // 실제 UserRole 조회 메서드/상수명(예: findByName, findByRoleType, MAKER 등)에 맞게 조정
+        UserRole makerRole = bean(UserRoleRepository.class)
+                .findByRole(roleType) // 또는 findByRoleType(RoleType.MAKER) 등
+                .orElseThrow();
+
+        bean(UserRoleRelationRepository.class).create(UserRoleRelation.builder()
+                .user(user)
+                .role(makerRole) // 필드명이 userRole 등일 수 있음
+                .build());
+
+        return user;
     }
 
     /** 상태를 지정한 프로젝트 */

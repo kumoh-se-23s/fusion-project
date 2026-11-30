@@ -86,4 +86,11 @@ public class ProjectRepository extends BaseRepositoryImpl<Project, Long> {
                 .build()
         );
     }
+
+    public List<Project> findByCategory(List<Category> categoryList) {
+        return find(Filter.builder()
+                .conditions(Map.of("category", categoryList))
+                .build()
+        );
+    }
 }

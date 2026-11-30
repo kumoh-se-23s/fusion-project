@@ -22,7 +22,9 @@ public class CategoryRouter extends BaseRouter {
     }
 
     @Get()
-    public DataCollectionResponse<CategoryData> getAllCategory() {
-        return categoryService.getAllCategory();
+    public DataCollectionResponse<CategoryData> getAllCategory(
+            @Query(value = "limit", required = false) Integer limit,
+            @Query(value = "search_type", required = false) String searchType) {
+        return categoryService.getAllCategory(limit, searchType);
     }
 }

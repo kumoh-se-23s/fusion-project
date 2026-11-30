@@ -66,7 +66,7 @@ class CategoryRouterTest extends ApiTest {
             void amountMatchesRows() {
                 createCategory();
 
-                DataCollectionResponse<CategoryData> result = bean(CategoryService.class).getAllCategory();
+                DataCollectionResponse<CategoryData> result = bean(CategoryService.class).getAllCategory(null, null);
 
                 assertEquals(bean(CategoryRepository.class).findAll().size(), result.getAmount());
                 assertEquals(result.getAmount(), (long) result.getDatas().size());
@@ -77,7 +77,7 @@ class CategoryRouterTest extends ApiTest {
             void mapsFields() {
                 Category saved = createCategory();
 
-                CategoryData data = bean(CategoryService.class).getAllCategory().getDatas().stream()
+                CategoryData data = bean(CategoryService.class).getAllCategory(null, "").getDatas().stream()
                         .filter(d -> d.getId().equals(saved.getId()))
                         .findFirst()
                         .orElseThrow();

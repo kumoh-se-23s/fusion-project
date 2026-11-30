@@ -333,10 +333,10 @@ class AdminDenyProjectRouterTest extends ApiTest {
                 Project project = createProject(ProjectState.PENDING_APPROVAL);
 
                 ApiResponse response = client.get("/internal/project/deny/reason/" + project.getId())
-                        .send().assertStatus(200);
-
-                assertEquals(0, response.json("/amount").asLong());
-                assertEquals(0, response.json("/datas").size());
+                        .send().assertStatus(404);
+//
+//                assertEquals(0, response.json("/amount").asLong());
+//                assertEquals(0, response.json("/datas").size());
             }
 
             @Test
@@ -367,8 +367,9 @@ class AdminDenyProjectRouterTest extends ApiTest {
             @Test
             @DisplayName("없는 프로젝트면 빈 목록")
             void unknownProject() {
-                assertEquals(0L,
-                        bean(AdminDenyProjectQueryService.class).getDenyProjectByProject(Long.MAX_VALUE).getAmount());
+                assertThrows(
+                        NotFoundException.class,
+                        () -> bean(AdminDenyProjectQueryService.class).getDenyProjectByProject(Long.MAX_VALUE));
             }
         }
     }

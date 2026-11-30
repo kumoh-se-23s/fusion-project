@@ -11,13 +11,13 @@ import java.util.stream.Collectors;
 @Getter
 public enum ProjectSearchType {
     //최신순
-    DESC_CREATE_AT(
-            "DESC_CREATE_AT",
+    DESC_CREATED_AT(
+            "DESC_CREATED_AT",
             Order.desc("createdAt")),
 
     //날짜순
-    ASC_CREATE_AT(
-            "ASC_CREATE_AT",
+    ASC_CREATED_AT(
+            "ASC_CREATED_AT",
             Order.asc("createdAt")),
 
     //마감임박순
@@ -59,7 +59,7 @@ public enum ProjectSearchType {
 
     public static ProjectSearchType fromString(String stringValue) {
         if (stringValue == null || stringValue.isEmpty()) {
-            return DESC_CREATE_AT;
+            return DESC_CREATED_AT;
         }
 
         ProjectSearchType searchType = BY_STRING_VALUE.get(stringValue);

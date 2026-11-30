@@ -47,9 +47,6 @@ public class AdminDenyProjectQueryService extends BaseService {
     }
     public DataCollectionResponse<DenyProjectData> getDenyProjectByProject(Long projectId) {
         return tx.execute(true, () -> {
-            if (projectRepository.isExistById(projectId)) {
-                throw new NotFoundException("Not Found Project");
-            }
             List<DenyProject> denyProjectList = denyProjectRepository.findByProject(projectId);
             if (denyProjectList.isEmpty()) {
                 throw new NotFoundException("Not Found Deny Project");
