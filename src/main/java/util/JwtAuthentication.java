@@ -11,7 +11,7 @@ import io.jsonwebtoken.security.Keys;
 import javax.crypto.SecretKey;
 import java.nio.charset.StandardCharsets;
 
-public class JwtAuthentication extends BearerSchema {
+public class JwtAuthentication extends BearerSchema<Long> {
 
     private final JwtTokenProvider jwtTokenProvider;
     private final RedisUtil redisUtil;
@@ -26,7 +26,7 @@ public class JwtAuthentication extends BearerSchema {
                     .getBytes(StandardCharsets.UTF_8));
 
     @Override
-    protected Object authenticate(String token) {
+    protected Long authenticate(String token) {
         Claims claims = getClaims(token);
 
         if (claims.getSubject() == null || claims.getSubject().isEmpty()) {
