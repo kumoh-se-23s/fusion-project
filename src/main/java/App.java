@@ -1,8 +1,8 @@
 import com.minihttp.MiniHttp;
 import com.minihttp.config.ServerConfig;
-import com.minihttp.core.middleware.CorsMiddleware;
 import config.AppConfig;
 import config.AuthProperties;
+import config.CorsConfig;
 import controller.external.*;
 import controller.internal.*;
 import exception.AppException;
@@ -56,7 +56,7 @@ public class App {
                 .includeRouter(AdminAccountRouter.class)
                 .includeRouter(AdminUserRoleRouter.class)
                 .includeRouter(AdminUserRouter.class)
-                .middleware(CorsMiddleware.builder().build())
+                .middleware(CorsConfig.corsMiddleware())
                 .exceptionHandler(BusinessException.class, new BusinessExceptionHandler())
                 .exceptionHandler(AppException.class, new AppExceptionHandler())
                 .exceptionHandler(StructureException.class, new StructureExceptionHandler())
