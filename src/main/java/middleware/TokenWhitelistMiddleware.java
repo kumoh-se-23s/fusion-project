@@ -5,6 +5,7 @@ import com.minihttp.core.middleware.Middleware;
 import com.minihttp.core.response.JsonResponse;
 import com.minihttp.packet.HttpRequest;
 import com.minihttp.packet.HttpResponse;
+import config.AuthProperties;
 import constant.RedisKey;
 import exception.InvalidTokenException;
 import exception.UnauthorizedException;
@@ -46,8 +47,8 @@ public class TokenWhitelistMiddleware implements Middleware {
                 String newAccessJti = jwtTokenProvider.getJti(newAccessToken);
                 String newRefreshJti = jwtTokenProvider.getJti(newRefreshToken);
 
-                redisUtil.save(RedisKey.ACCESS, userId, newAccessJti, JwtTokenProvider.ACCESS_TOKEN_EXPIRE_SECONDS);
-                redisUtil.save(RedisKey.REFRESH, userId, newRefreshJti, JwtTokenProvider.REFRESH_TOKEN_EXPIRE_SECONDS);
+                redisUtil.save(RedisKey.ACCESS, userId, newAccessJti, AuthProperties.getInt("ACCESS_TOKEN_EXPIRE_SECONDS", 0));
+                redisUtil.save(RedisKey.REFRESH, userId, newRefreshJti, AuthProperties.getInt("REFRESH_TOKEN_EXPIRE_SECONDS", 0));
 
                 return new JsonResponse(new TokenResponse(newAccessToken, newRefreshToken));
             } else {
