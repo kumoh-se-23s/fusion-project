@@ -362,8 +362,8 @@ public class AuthService extends BaseService {
         String refreshToken = jwtTokenProvider.createRefreshToken(userId);
 
         //Redis 저장 시간 = JWT 만료 시간 (setex는 초 단위)
-        redisUtil.save(RedisKey.ACCESS, userId, jwtTokenProvider.getJti(accessToken), JwtTokenProvider.ACCESS_TOKEN_EXPIRE_SECONDS);
-        redisUtil.save(RedisKey.REFRESH, userId, jwtTokenProvider.getJti(refreshToken), JwtTokenProvider.REFRESH_TOKEN_EXPIRE_SECONDS);
+        redisUtil.save(RedisKey.ACCESS, userId, jwtTokenProvider.getJti(accessToken), AuthProperties.getInt("ACCESS_TOKEN_EXPIRE_SECONDS", 0));
+        redisUtil.save(RedisKey.REFRESH, userId, jwtTokenProvider.getJti(refreshToken), AuthProperties.getInt("REFRESH_TOKEN_EXPIRE_SECONDS", 0));
 
         return new TokenResponse(accessToken, refreshToken);
     }
