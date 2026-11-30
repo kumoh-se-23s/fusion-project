@@ -8,11 +8,13 @@ import com.minihttp.core.route.annotation.Get;
 import com.minihttp.core.route.annotation.Patch;
 import com.minihttp.core.route.annotation.Path;
 import com.minihttp.core.route.annotation.Post;
+import com.minihttp.core.route.annotation.Query;
 import constant.SocialProvider;
 import model.dto.request.account.ChangePasswordRequest;
 import model.dto.response.DeleteResponse;
 import model.dto.response.IdResponse;
 import model.dto.response.MyRoleResponse;
+import model.dto.response.account.AuthorizationUrlResponse;
 import model.dto.response.account.MySocialAccountResponse;
 import model.dto.response.account.SocialAccountResponse;
 import service.external.LocalAccountService;
@@ -51,9 +53,24 @@ public class AccountRouter extends BaseRouter {
         return socialAccountService.getMySocialAccount(userId);
     }
 
-    @Post("/social/{provider}")
-    public SocialAccountResponse linkSocialAccount(@Depends(CurrentUser.class) Long userId, String code, SocialProvider provider) {
-        return socialAccountService.linkSocialAccount(userId, code, provider);
+    /**
+     * 소셜 계정 연동 시작 (GET /account/social/{provider}/link-url) <br>
+     * 소셜 제공자 로그인 화면 주소를 JSON으로 돌려준다. 프론트가 그 주소로 이동하면
+     * 소셜 로그인 후 /auth/callback/{provider}에서 연동이 끝나고 front-link-url로 돌아온다
+     */
+    @Get("/social/{provider}/link-url")
+    public AuthorizationUrlResponse getLinkAuthorizationUrl(@Depends(CurrentUser.class) Long userId, SocialProvider provider) {
+        return socialAccountService.getLinkAuthorizationUrl(userId, provider);
+    }
+
+    /**
+     * 소셜 계정 연동 확인 (POST /account/social/link?key={key}) <br>
+     * 콜백이 front-link-url에 붙여 준 key를 로그인한 본인의 토큰으로 보내야 연동된다 <br>
+     * 연동을 시작한 유저와 토큰의 유저가 다르면 403, key가 없거나 만료면 400
+     */
+    @Post("/social/link")
+    public SocialAccountResponse confirmLink(@Depends(CurrentUser.class) Long userId, @Query("key") String key) {
+        return socialAccountService.confirmLink(userId, key);
     }
 
     @Delete("/social/{provider}/{social_account_id}")
