@@ -6,6 +6,7 @@ import model.domain.SocialAccount;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 public class SocialAccountRepository extends  BaseRepositoryImpl<SocialAccount, Long> {
     //id(social_account_id)는 DB가 자동으로 만든다. 저장된 엔티티(생성된 id 포함)를 돌려준다
@@ -26,6 +27,15 @@ public class SocialAccountRepository extends  BaseRepositoryImpl<SocialAccount, 
                         "socialProvider", socialProvider,
                         "socialProviderUserId", socialProviderUserId))
                 .build());
+    }
+
+    //(제공자 + 고유 ID)로 연동된 소셜 계정을 찾는다. 소셜 로그인 때 이 계정의 유저로 로그인시킨다
+    public Optional<SocialAccount> findBySocialIdentity(SocialProvider socialProvider, String socialProviderUserId) {
+        return find(Filter.builder()
+                .conditions(Map.of(
+                        "socialProvider", socialProvider,
+                        "socialProviderUserId", socialProviderUserId))
+                .build()).stream().findFirst();
     }
 
     //이 유저가 같은 제공자의 소셜 계정을 이미 연동했는지
