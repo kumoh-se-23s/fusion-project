@@ -19,6 +19,10 @@ import util.JwtTokenProvider;
 import constant.RedisKey;
 import util.RedisUtil;
 
+import constant.SocialProvider;
+
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -49,6 +53,11 @@ class AuthRouterTest extends ApiTest {
         String code = UUID.randomUUID().toString();
         bean(RedisUtil.class).save(RedisKey.SOCIAL_LOGIN, code, userId, 600);
         return code;
+    }
+
+    /** 소셜 로그인 콜백이 code와 함께 심는 쿠키를 Cookie 요청 헤더 값으로 만든다. */
+    private static String loginCodeCookie(String code) {
+        return AuthService.LOGIN_CODE_COOKIE_NAME + "=" + code;
     }
 
     private void assertIssuedFor(long userId, String accessToken, String refreshToken) {
@@ -216,6 +225,7 @@ class AuthRouterTest extends ApiTest {
                 String code = putSocialLoginCode(user.getId());
 
                 ApiResponse response = client.post("/auth/social-login").query("code", code)
+                        .header("Cookie", loginCodeCookie(code))
                         .send().assertStatus(200);
 
                 assertIssuedFor(user.getId(),
@@ -228,14 +238,41 @@ class AuthRouterTest extends ApiTest {
             void codeIsOneTime() {
                 String code = putSocialLoginCode(createUser().getId());
 
-                client.post("/auth/social-login").query("code", code).send().assertStatus(200);
-                client.post("/auth/social-login").query("code", code).send().assertStatus(401);
+                client.post("/auth/social-login").query("code", code).header("Cookie", loginCodeCookie(code))
+                        .send().assertStatus(200);
+                client.post("/auth/social-login").query("code", code).header("Cookie", loginCodeCookie(code))
+                        .send().assertStatus(401);
             }
 
             @Test
             @DisplayName("모르는 code면 401")
             void unknownCode() {
-                client.post("/auth/social-login").query("code", UUID.randomUUID().toString())
+                String code = UUID.randomUUID().toString();
+                client.post("/auth/social-login").query("code", code).header("Cookie", loginCodeCookie(code))
+                        .send().assertStatus(401);
+            }
+
+            @Test
+            @DisplayName("code 쿠키가 없으면 401이고 code는 지우지 않는다 (다른 사람이 보낸 로그인 링크를 연 경우)")
+            void missingCookie() {
+                AppUser user = createUser();
+                String code = putSocialLoginCode(user.getId());
+
+                client.post("/auth/social-login").query("code", code).send().assertStatus(401);
+
+                //진짜 주인의 브라우저(쿠키 있음)는 그대로 쓸 수 있다
+                client.post("/auth/social-login").query("code", code).header("Cookie", loginCodeCookie(code))
+                        .send().assertStatus(200);
+            }
+
+            @Test
+            @DisplayName("code 쿠키가 다른 값이면 401")
+            void otherCookie() {
+                String attackerCode = putSocialLoginCode(createUser().getId());
+                String myCode = putSocialLoginCode(createUser().getId());
+
+                client.post("/auth/social-login").query("code", attackerCode)
+                        .header("Cookie", "other=1; " + loginCodeCookie(myCode))
                         .send().assertStatus(401);
             }
 
@@ -262,7 +299,7 @@ class AuthRouterTest extends ApiTest {
                 AppUser user = createUser();
                 String code = putSocialLoginCode(user.getId());
 
-                TokenResponse result = bean(AuthService.class).exchangeLoginCode(code);
+                TokenResponse result = bean(AuthService.class).exchangeLoginCode(code, loginCodeCookie(code));
 
                 assertIssuedFor(user.getId(), result.getAccessToken(), result.getRefreshToken());
                 assertTrue(bean(RedisUtil.class).getValue(RedisKey.SOCIAL_LOGIN, code).isEmpty(), "쓴 code가 Redis에 남아 있다");
@@ -271,8 +308,18 @@ class AuthRouterTest extends ApiTest {
             @Test
             @DisplayName("없는 code면 UnauthorizedException")
             void unknownCode() {
+                String code = UUID.randomUUID().toString();
                 assertThrows(UnauthorizedException.class,
-                        () -> bean(AuthService.class).exchangeLoginCode(UUID.randomUUID().toString()));
+                        () -> bean(AuthService.class).exchangeLoginCode(code, loginCodeCookie(code)));
+            }
+
+            @Test
+            @DisplayName("쿠키가 없으면 UnauthorizedException이고 code는 Redis에 남는다")
+            void missingCookie() {
+                String code = putSocialLoginCode(createUser().getId());
+
+                assertThrows(UnauthorizedException.class, () -> bean(AuthService.class).exchangeLoginCode(code, null));
+                assertTrue(bean(RedisUtil.class).getValue(RedisKey.SOCIAL_LOGIN, code).isPresent(), "쿠키가 없는데 code가 지워졌다");
             }
         }
     }
@@ -407,6 +454,170 @@ class AuthRouterTest extends ApiTest {
 
                 assertFalse(service.checkDuplicateLoginId(loginId).isAvailable());
                 assertTrue(service.checkDuplicateLoginId(unique("free")).isAvailable());
+            }
+        }
+    }
+
+    /** 주소의 쿼리 값 하나를 URL 디코딩해서 꺼낸다. 없으면 null. */
+    private static String queryOf(String url, String key) {
+        int questionMark = url.indexOf('?');
+        if (questionMark < 0) {
+            return null;
+        }
+        for (String pair : url.substring(questionMark + 1).split("&")) {
+            String[] keyAndValue = pair.split("=", 2);
+            if (keyAndValue[0].equals(key)) {
+                return keyAndValue.length == 2 ? URLDecoder.decode(keyAndValue[1], StandardCharsets.UTF_8) : "";
+            }
+        }
+        return null;
+    }
+
+    @Nested
+    @ApiEndpoint(method = "GET", path = "/auth/build-url")
+    @DisplayName("GET /auth/build-url - 소셜 로그인 시작")
+    class BuildUrl {
+
+        @Nested
+        @DisplayName("Http")
+        class Http {
+            @Test
+            @DisplayName("302로 소셜 로그인 화면에 보내고, 주소의 state를 HttpOnly 쿠키로도 심는다")
+            void redirectsWithStateCookie() {
+                ApiResponse response = client.get("/auth/build-url").query("socialProvider", "GOOGLE")
+                        .send().assertStatus(302);
+
+                String location = response.header("Location").orElseThrow();
+                assertTrue(location.startsWith(SocialProvider.GOOGLE.getAuthorizationEndpoint()), location);
+
+                String state = queryOf(location, "state");
+                assertNotNull(state, location);
+
+                String cookie = response.header("Set-Cookie").orElseThrow();
+                assertTrue(cookie.startsWith("oauth_state=" + state + ";"), cookie);
+                assertTrue(cookie.contains("HttpOnly"), cookie);
+                assertTrue(cookie.contains("SameSite=Lax"), cookie);
+                assertTrue(cookie.contains("Path=/auth/callback"), cookie);
+            }
+        }
+    }
+
+    //소셜 서버(code 교환)를 부르기 전에 끝나는 경우만 본다. 연동 콜백은 front-link-url 설정이 있어야 해서 여기서 보지 않는다
+    @Nested
+    @ApiEndpoint(method = "GET", path = "/auth/callback/{provider}")
+    @DisplayName("GET /auth/callback/{provider} - 소셜 로그인 콜백")
+    class Callback {
+
+        /** build-url을 불러 로그인 state를 만든다. 그 state를 돌려준다 (쿠키 값도 같다). */
+        private String startLogin(SocialProvider provider) {
+            ApiResponse response = client.get("/auth/build-url").query("socialProvider", provider.name())
+                    .send().assertStatus(302);
+            return queryOf(response.header("Location").orElseThrow(), "state");
+        }
+
+        private String errorOf(ApiResponse response) {
+            return queryOf(response.header("Location").orElseThrow(), "error");
+        }
+
+        @Nested
+        @DisplayName("Http")
+        class Http {
+            @Test
+            @DisplayName("state가 없으면 422가 아니라 302로 front-url?error=INVALID_STATE에 보내고 state 쿠키를 지운다")
+            void missingState() {
+                ApiResponse response = client.get("/auth/callback/GOOGLE").send().assertStatus(302);
+
+                assertEquals("INVALID_STATE", errorOf(response), response::toString);
+                String cookie = response.header("Set-Cookie").orElseThrow();
+                assertTrue(cookie.startsWith("oauth_state=;"), cookie);
+                assertTrue(cookie.contains("Max-Age=0"), cookie);
+            }
+
+            @Test
+            @DisplayName("동의 화면에서 취소하면(code 없이 error=access_denied) 302로 error=ACCESS_DENIED에 보낸다")
+            void accessDenied() {
+                String state = startLogin(SocialProvider.KAKAO);
+
+                ApiResponse response = client.get("/auth/callback/KAKAO")
+                        .query("state", state)
+                        .query("error", "access_denied")
+                        .header("Cookie", "oauth_state=" + state)
+                        .send().assertStatus(302);
+
+                assertEquals("ACCESS_DENIED", errorOf(response), response::toString);
+            }
+
+            @Test
+            @DisplayName("소셜이 그 밖의 error를 보내면 error=SOCIAL_LOGIN_FAILED")
+            void otherError() {
+                String state = startLogin(SocialProvider.NAVER);
+
+                ApiResponse response = client.get("/auth/callback/NAVER")
+                        .query("state", state)
+                        .query("error", "server_error")
+                        .header("Cookie", "oauth_state=" + state)
+                        .send().assertStatus(302);
+
+                assertEquals("SOCIAL_LOGIN_FAILED", errorOf(response), response::toString);
+            }
+
+            @Test
+            @DisplayName("로그인을 시작한 브라우저의 state 쿠키가 없으면 error=INVALID_STATE (다른 사람의 콜백 주소를 연 경우)")
+            void missingStateCookie() {
+                String state = startLogin(SocialProvider.GOOGLE);
+
+                ApiResponse response = client.get("/auth/callback/GOOGLE")
+                        .query("state", state)
+                        .query("code", "attacker-code")
+                        .send().assertStatus(302);
+
+                assertEquals("INVALID_STATE", errorOf(response), response::toString);
+            }
+
+            @Test
+            @DisplayName("state 쿠키가 다른 값이면 error=INVALID_STATE")
+            void otherStateCookie() {
+                String attackerState = startLogin(SocialProvider.GOOGLE);
+                String myState = startLogin(SocialProvider.GOOGLE);
+
+                ApiResponse response = client.get("/auth/callback/GOOGLE")
+                        .query("state", attackerState)
+                        .query("code", "attacker-code")
+                        .header("Cookie", "other=1; oauth_state=" + myState)
+                        .send().assertStatus(302);
+
+                assertEquals("INVALID_STATE", errorOf(response), response::toString);
+            }
+
+            @Test
+            @DisplayName("다른 제공자의 state면 error=INVALID_STATE")
+            void otherProviderState() {
+                String googleState = startLogin(SocialProvider.GOOGLE);
+
+                ApiResponse response = client.get("/auth/callback/KAKAO")
+                        .query("state", googleState)
+                        .query("error", "access_denied")
+                        .header("Cookie", "oauth_state=" + googleState)
+                        .send().assertStatus(302);
+
+                assertEquals("INVALID_STATE", errorOf(response), response::toString);
+            }
+
+            @Test
+            @DisplayName("state는 한 번만 쓸 수 있다. 두 번째는 error=INVALID_STATE")
+            void stateIsOneTime() {
+                String state = startLogin(SocialProvider.KAKAO);
+
+                client.get("/auth/callback/KAKAO")
+                        .query("state", state).query("error", "access_denied")
+                        .header("Cookie", "oauth_state=" + state)
+                        .send().assertStatus(302);
+                ApiResponse second = client.get("/auth/callback/KAKAO")
+                        .query("state", state).query("error", "access_denied")
+                        .header("Cookie", "oauth_state=" + state)
+                        .send().assertStatus(302);
+
+                assertEquals("INVALID_STATE", errorOf(second), second::toString);
             }
         }
     }

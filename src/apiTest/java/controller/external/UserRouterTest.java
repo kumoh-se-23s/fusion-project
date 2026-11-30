@@ -1,13 +1,16 @@
 package controller.external;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import constant.Role;
+import constant.SocialProvider;
 import exception.AlreadyExistException;
 import exception.InvalidRequestException;
 import exception.NotFoundException;
 import fixture.AccountFixtures;
 import model.domain.AppUser;
 import model.domain.LocalAccount;
+import model.dto.SocialUserInfo;
 import model.dto.request.user.LocalSignUpRequest;
 import model.dto.request.user.UpdateUserRequest;
 import model.dto.response.IdResponse;
@@ -19,8 +22,10 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import repository.LocalAccountRepository;
+import repository.SocialAccountRepository;
 import repository.UserRepository;
 import repository.UserRoleRelationRepository;
+import service.external.AuthService;
 import service.external.UserService;
 import support.ApiEndpoint;
 import support.ApiResponse;
@@ -34,6 +39,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -686,6 +692,87 @@ class UserRouterTest extends ApiTest {
                 bean(UserRepository.class).delete(user.getId());
 
                 assertThrows(NotFoundException.class, () -> bean(UserService.class).getUserById(user.getId()));
+            }
+        }
+    }
+
+    @Nested
+    @ApiEndpoint(method = "POST", path = "/user/social-register")
+    @DisplayName("POST /user/social-register - 소셜 회원가입")
+    class SocialRegister {
+
+        /** 소셜 로그인 콜백이 하는 것처럼 회원가입 정보를 Redis에 넣고 key를 돌려준다. */
+        private String putSignupKey(String providerUserId, String email) {
+            String key = UUID.randomUUID().toString();
+            try {
+                String json = new ObjectMapper().writeValueAsString(SocialUserInfo.builder()
+                        .socialProvider(SocialProvider.KAKAO)
+                        .providerUserId(providerUserId)
+                        .email(email)
+                        .name("소셜 가입자")
+                        .build());
+                bean(RedisUtil.class).save(RedisKey.SOCIAL_SIGNUP, key, json, 600);
+            } catch (Exception e) {
+                throw new IllegalStateException(e);
+            }
+            return key;
+        }
+
+        /** 콜백이 key와 함께 심는 쿠키를 Cookie 요청 헤더 값으로 만든다. */
+        private String signupKeyCookie(String key) {
+            return AuthService.SIGNUP_KEY_COOKIE_NAME + "=" + key;
+        }
+
+        //닉네임, 전화번호는 유니크라 테스트마다 다르게 만든다
+        private Map<String, Object> body() {
+            String nickname = unique("social");
+            return Map.of("nickname", nickname, "address", "서울시 " + nickname, "postalCode", "12345", "phone", unique("010"));
+        }
+
+        @Nested
+        @DisplayName("Http")
+        class Http {
+            @Test
+            @DisplayName("key 쿠키가 있으면 200과 토큰을 돌려주고, 그 소셜 계정으로 가입된다")
+            void success() {
+                String providerUserId = AccountFixtures.uniqueProviderUserId();
+                String email = unique("social") + "@test.com";
+                String key = putSignupKey(providerUserId, email);
+
+                ApiResponse response = client.post("/user/social-register").query("key", key).json(body())
+                        .header("Cookie", signupKeyCookie(key))
+                        .send().assertStatus(200);
+
+                String accessToken = response.json("/accessToken").asText();
+                ApiResponse me = client.get("/user/me").bearer(accessToken).send().assertStatus(200);
+                assertEquals(email, me.json("/email").asText(), me::toString);
+                assertTrue(bean(SocialAccountRepository.class)
+                        .findBySocialIdentity(SocialProvider.KAKAO, providerUserId).isPresent());
+                assertTrue(bean(RedisUtil.class).getValue(RedisKey.SOCIAL_SIGNUP, key).isEmpty(), "쓴 key가 Redis에 남아 있다");
+            }
+
+            @Test
+            @DisplayName("key 쿠키가 없으면 401이고 가입되지 않는다 (다른 사람이 보낸 회원가입 링크를 연 경우)")
+            void missingCookie() {
+                String providerUserId = AccountFixtures.uniqueProviderUserId();
+                String key = putSignupKey(providerUserId, unique("social") + "@test.com");
+
+                client.post("/user/social-register").query("key", key).json(body()).send().assertStatus(401);
+
+                assertTrue(bean(SocialAccountRepository.class)
+                        .findBySocialIdentity(SocialProvider.KAKAO, providerUserId).isEmpty());
+                assertTrue(bean(RedisUtil.class).getValue(RedisKey.SOCIAL_SIGNUP, key).isPresent(), "쿠키가 없는데 key가 지워졌다");
+            }
+
+            @Test
+            @DisplayName("key 쿠키가 다른 값이면 401")
+            void otherCookie() {
+                String attackerKey = putSignupKey(AccountFixtures.uniqueProviderUserId(), unique("social") + "@test.com");
+                String myKey = putSignupKey(AccountFixtures.uniqueProviderUserId(), unique("social") + "@test.com");
+
+                client.post("/user/social-register").query("key", attackerKey).json(body())
+                        .header("Cookie", signupKeyCookie(myKey))
+                        .send().assertStatus(401);
             }
         }
     }
