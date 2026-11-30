@@ -1,6 +1,8 @@
 package controller.external;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import constant.RedisKey;
 import constant.Role;
 import constant.SocialProvider;
 import exception.AlreadyExistException;
@@ -12,6 +14,7 @@ import fixture.AccountFixtures;
 import model.domain.AppUser;
 import model.domain.LocalAccount;
 import model.domain.SocialAccount;
+import model.dto.PendingSocialLink;
 import model.dto.SocialUserInfo;
 import model.dto.request.account.ChangePasswordRequest;
 import model.dto.response.DeleteResponse;
@@ -25,7 +28,6 @@ import org.junit.jupiter.api.Test;
 import repository.LocalAccountRepository;
 import repository.SocialAccountRepository;
 import repository.UserRepository;
-import service.OAuthClient;
 import service.external.LocalAccountService;
 import service.external.SocialAccountService;
 import service.external.UserRoleService;
@@ -34,10 +36,12 @@ import support.ApiEndpoint;
 import support.ApiResponse;
 import support.ApiTest;
 import util.AccountUtil;
+import util.RedisUtil;
 
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.stream.StreamSupport;
 
@@ -61,35 +65,13 @@ class AccountRouterTest extends ApiTest {
         return bean(AccountUtil.class).matches(rawPassword, saved.getSalt(), saved.getPassword());
     }
 
-    /** 외부 소셜 서버 대신 정해진 유저 정보를 돌려주는 OAuthClient. 카카오/구글에 실제로 요청하지 않는다. */
-    private static final class FakeOAuthClient extends OAuthClient {
-        private final String providerUserId;
-        private String receivedCode;
-
-        FakeOAuthClient(String providerUserId) {
-            super(null, null, "", "", "");
-            this.providerUserId = providerUserId;
-        }
-
-        @Override
-        public String exchangeCode(SocialProvider socialProvider, String code) {
-            this.receivedCode = code;
-            return "{\"access_token\":\"fake-access-token\"}";
-        }
-
-        @Override
-        public SocialUserInfo fetchUserInfo(SocialProvider socialProvider, String exchangedCode) {
-            return SocialUserInfo.builder()
-                    .providerUserId(this.providerUserId)
-                    .email(this.providerUserId + "@social.test")
-                    .name("소셜 " + this.providerUserId)
-                    .build();
-        }
-    }
-
-    /** 앱과 같은 리포지토리를 쓰되 OAuthClient만 가짜로 바꾼 SocialAccountService */
-    private SocialAccountService socialAccountServiceWith(OAuthClient oAuthClient) {
-        return new SocialAccountService(bean(SocialAccountRepository.class), bean(UserRepository.class), oAuthClient);
+    /** 소셜 서버가 준 것처럼 만든 유저 정보. 연동은 콜백이 이 정보를 받아 온 뒤에 일어나므로 소셜 서버 없이 검증할 수 있다 */
+    private static SocialUserInfo socialUserInfo(String providerUserId) {
+        return SocialUserInfo.builder()
+                .providerUserId(providerUserId)
+                .email(providerUserId + "@social.test")
+                .name("소셜 " + providerUserId)
+                .build();
     }
 
     @Nested
@@ -469,40 +451,56 @@ class AccountRouterTest extends ApiTest {
     }
 
     @Nested
-    @ApiEndpoint(method = "POST", path = "/account/social/{provider}")
-    @DisplayName("POST /account/social/{provider} - 소셜 계정 연동")
-    class LinkSocialAccount {
+    @ApiEndpoint(method = "GET", path = "/account/social/{provider}/link-url")
+    @DisplayName("GET /account/social/{provider}/link-url - 소셜 계정 연동 시작")
+    class GetLinkAuthorizationUrl {
 
-        //성공 경로는 실제 소셜 서버(카카오/구글)에 code를 보내야 하므로 Http에서는 서버까지 가지 않는 실패만 본다
+        //연동은 이 주소로 소셜 로그인을 한 뒤 /auth/callback/{provider}에서 끝난다. 여기서는 주소를 주기 전까지만 본다
         @Nested
         @DisplayName("Http")
         class Http {
             @Test
+            @DisplayName("200과 그 제공자의 로그인 화면 주소(state 포함)를 돌려준다")
+            void success() {
+                ApiResponse response = client.get("/account/social/KAKAO/link-url").bearer(login(createUser()))
+                        .send().assertStatus(200);
+
+                String url = response.json("/url").asText();
+                assertTrue(url.startsWith(SocialProvider.KAKAO.getAuthorizationEndpoint()), response::toString);
+                assertTrue(url.contains("state="), response::toString);
+            }
+
+            @Test
+            @DisplayName("이미 같은 제공자 계정을 연동했으면 409")
+            void alreadyLinked() {
+                AppUser user = createUser();
+                AccountFixtures.createSocialAccount(user, SocialProvider.GOOGLE);
+
+                client.get("/account/social/GOOGLE/link-url").bearer(login(user)).send().assertStatus(409);
+            }
+
+            @Test
             @DisplayName("토큰이 없으면 401")
             void noToken() {
-                client.post("/account/social/GOOGLE").query("code", "abc").send().assertStatus(401);
+                client.get("/account/social/GOOGLE/link-url").send().assertStatus(401);
             }
 
             @Test
             @DisplayName("없는 제공자면 422")
             void unknownProvider() {
-                ApiResponse response = client.post("/account/social/FACEBOOK").bearer(login(createUser()))
-                        .query("code", "abc")
+                ApiResponse response = client.get("/account/social/FACEBOOK/link-url").bearer(login(createUser()))
                         .send().assertStatus(422);
                 assertEquals("enum", response.json("/detail/0/type").asText(), response::toString);
                 assertEquals("provider", response.json("/detail/0/loc/1").asText(), response::toString);
             }
-
-            @Test
-            @DisplayName("code가 없으면 422")
-            void missingCode() {
-                ApiResponse response = client.post("/account/social/GOOGLE").bearer(login(createUser()))
-                        .send().assertStatus(422);
-                assertEquals("code", response.json("/detail/0/loc/1").asText(), response::toString);
-            }
         }
+    }
 
-        //소셜 서버 대신 가짜 OAuthClient를 넣은 서비스로 연동 분기를 검증한다
+    @Nested
+    @DisplayName("소셜 계정 연동 마무리 (콜백에서 호출) - SocialAccountService.linkSocialAccount")
+    class LinkSocialAccount {
+
+        //콜백이 소셜 서버에서 받아 온 유저 정보를 넘겨준 것처럼 호출해 연동 분기를 검증한다
         @Nested
         @DisplayName("Logic")
         class Logic {
@@ -511,12 +509,10 @@ class AccountRouterTest extends ApiTest {
             void links() {
                 AppUser user = createUser();
                 String providerUserId = AccountFixtures.uniqueProviderUserId();
-                FakeOAuthClient oAuthClient = new FakeOAuthClient(providerUserId);
 
-                SocialAccountResponse result = socialAccountServiceWith(oAuthClient)
-                        .linkSocialAccount(user.getId(), "auth-code", SocialProvider.KAKAO);
+                SocialAccountResponse result = bean(SocialAccountService.class)
+                        .linkSocialAccount(user.getId(), socialUserInfo(providerUserId), SocialProvider.KAKAO);
 
-                assertEquals("auth-code", oAuthClient.receivedCode);
                 assertEquals(user.getId(), result.getUserId());
                 assertEquals(SocialProvider.KAKAO, result.getSocialProvider());
                 SocialAccount saved = bean(SocialAccountRepository.class).findById(result.getSocialAccountId()).orElseThrow();
@@ -528,13 +524,13 @@ class AccountRouterTest extends ApiTest {
             @Test
             @DisplayName("같은 소셜 계정이 이미 다른 유저에게 연동돼 있으면 AlreadyExistException")
             void identityTaken() {
-                String providerUserId = AccountFixtures.uniqueProviderUserId();
-                SocialAccountService service = socialAccountServiceWith(new FakeOAuthClient(providerUserId));
-                service.linkSocialAccount(createUser().getId(), "code", SocialProvider.GOOGLE);
+                SocialUserInfo info = socialUserInfo(AccountFixtures.uniqueProviderUserId());
+                SocialAccountService service = bean(SocialAccountService.class);
+                service.linkSocialAccount(createUser().getId(), info, SocialProvider.GOOGLE);
                 AppUser me = createUser();
 
                 AlreadyExistException e = assertThrows(AlreadyExistException.class,
-                        () -> service.linkSocialAccount(me.getId(), "code", SocialProvider.GOOGLE));
+                        () -> service.linkSocialAccount(me.getId(), info, SocialProvider.GOOGLE));
                 assertEquals(409, e.status().code());
                 assertTrue(bean(SocialAccountRepository.class).findByUserId(me.getId()).isEmpty());
             }
@@ -544,10 +540,10 @@ class AccountRouterTest extends ApiTest {
             void providerAlreadyLinked() {
                 AppUser user = createUser();
                 AccountFixtures.createSocialAccount(user, SocialProvider.GOOGLE);
-                SocialAccountService service = socialAccountServiceWith(new FakeOAuthClient(AccountFixtures.uniqueProviderUserId()));
+                SocialUserInfo info = socialUserInfo(AccountFixtures.uniqueProviderUserId());
 
                 assertThrows(AlreadyExistException.class,
-                        () -> service.linkSocialAccount(user.getId(), "code", SocialProvider.GOOGLE));
+                        () -> bean(SocialAccountService.class).linkSocialAccount(user.getId(), info, SocialProvider.GOOGLE));
                 assertEquals(1, bean(SocialAccountRepository.class).findByUserId(user.getId()).size());
             }
 
@@ -556,9 +552,9 @@ class AccountRouterTest extends ApiTest {
             void anotherProvider() {
                 AppUser user = createUser();
                 AccountFixtures.createSocialAccount(user, SocialProvider.GOOGLE);
-                SocialAccountService service = socialAccountServiceWith(new FakeOAuthClient(AccountFixtures.uniqueProviderUserId()));
 
-                service.linkSocialAccount(user.getId(), "code", SocialProvider.NAVER);
+                bean(SocialAccountService.class)
+                        .linkSocialAccount(user.getId(), socialUserInfo(AccountFixtures.uniqueProviderUserId()), SocialProvider.NAVER);
 
                 Set<SocialProvider> providers = bean(SocialAccountRepository.class).findByUserId(user.getId()).stream()
                         .map(SocialAccount::getSocialProvider)
@@ -571,10 +567,10 @@ class AccountRouterTest extends ApiTest {
             void userMissing() {
                 AppUser user = createUser();
                 bean(UserRepository.class).delete(user.getId());
-                SocialAccountService service = socialAccountServiceWith(new FakeOAuthClient(AccountFixtures.uniqueProviderUserId()));
+                SocialUserInfo info = socialUserInfo(AccountFixtures.uniqueProviderUserId());
 
                 assertThrows(NotFoundException.class,
-                        () -> service.linkSocialAccount(user.getId(), "code", SocialProvider.GOOGLE));
+                        () -> bean(SocialAccountService.class).linkSocialAccount(user.getId(), info, SocialProvider.GOOGLE));
             }
         }
     }
@@ -591,6 +587,8 @@ class AccountRouterTest extends ApiTest {
             @DisplayName("내 소셜 계정이면 200, result=true이고 DB에서 지워진다")
             void success() {
                 AppUser user = createUser();
+                //해제 후에도 로그인할 수단(로컬 계정)이 남아 있어야 해제할 수 있다
+                AccountFixtures.createLocalAccount(user, unique("login"), "password1234");
                 SocialAccount account = AccountFixtures.createSocialAccount(user, SocialProvider.KAKAO);
 
                 ApiResponse response = client.delete("/account/social/KAKAO/" + account.getId()).bearer(login(user))
@@ -605,9 +603,20 @@ class AccountRouterTest extends ApiTest {
             @DisplayName("제공자 이름은 대소문자를 가리지 않는다 (kakao)")
             void lowerCaseProvider() {
                 AppUser user = createUser();
+                AccountFixtures.createLocalAccount(user, unique("login"), "password1234");
                 SocialAccount account = AccountFixtures.createSocialAccount(user, SocialProvider.KAKAO);
 
                 client.delete("/account/social/kakao/" + account.getId()).bearer(login(user)).send().assertStatus(200);
+            }
+
+            @Test
+            @DisplayName("마지막 로그인 수단이면 400이고 지워지지 않는다")
+            void lastLoginMethod() {
+                AppUser user = createUser();
+                SocialAccount account = AccountFixtures.createSocialAccount(user, SocialProvider.KAKAO);
+
+                client.delete("/account/social/KAKAO/" + account.getId()).bearer(login(user)).send().assertStatus(400);
+                assertTrue(bean(SocialAccountRepository.class).findById(account.getId()).isPresent());
             }
 
             @Test
@@ -670,9 +679,10 @@ class AccountRouterTest extends ApiTest {
         @DisplayName("Logic")
         class Logic {
             @Test
-            @DisplayName("내 계정이고 제공자가 맞으면 지운다")
+            @DisplayName("내 계정이고 제공자가 맞으면 지운다 (로컬 계정이 남음)")
             void unlinks() {
                 AppUser user = createUser();
+                AccountFixtures.createLocalAccount(user, unique("login"), "password1234");
                 SocialAccount account = AccountFixtures.createSocialAccount(user, SocialProvider.GOOGLE);
 
                 DeleteResponse result = bean(SocialAccountService.class)
@@ -680,6 +690,32 @@ class AccountRouterTest extends ApiTest {
 
                 assertTrue(result.getResult());
                 assertTrue(bean(SocialAccountRepository.class).findById(account.getId()).isEmpty());
+            }
+
+            @Test
+            @DisplayName("다른 소셜 계정이 남아 있으면 로컬 계정이 없어도 지운다")
+            void unlinksWhenAnotherSocialRemains() {
+                AppUser user = createUser();
+                SocialAccount google = AccountFixtures.createSocialAccount(user, SocialProvider.GOOGLE);
+                SocialAccount kakao = AccountFixtures.createSocialAccount(user, SocialProvider.KAKAO);
+
+                DeleteResponse result = bean(SocialAccountService.class)
+                        .unlinkedSocialAccount(user.getId(), google.getId(), SocialProvider.GOOGLE);
+
+                assertTrue(result.getResult());
+                assertTrue(bean(SocialAccountRepository.class).findById(google.getId()).isEmpty());
+                assertTrue(bean(SocialAccountRepository.class).findById(kakao.getId()).isPresent());
+            }
+
+            @Test
+            @DisplayName("마지막 로그인 수단이면 InvalidRequestException이고 지워지지 않는다")
+            void lastLoginMethod() {
+                AppUser user = createUser();
+                SocialAccount account = AccountFixtures.createSocialAccount(user, SocialProvider.GOOGLE);
+
+                assertThrows(InvalidRequestException.class, () -> bean(SocialAccountService.class)
+                        .unlinkedSocialAccount(user.getId(), account.getId(), SocialProvider.GOOGLE));
+                assertTrue(bean(SocialAccountRepository.class).findById(account.getId()).isPresent());
             }
 
             @Test
@@ -780,6 +816,103 @@ class AccountRouterTest extends ApiTest {
                 MyRoleResponse result = bean(UserRoleService.class).getCurrentUserPermissions(createUser().getId());
 
                 assertTrue(result.getRole().isEmpty());
+            }
+        }
+    }
+
+    @Nested
+    @ApiEndpoint(method = "POST", path = "/account/social/link")
+    @DisplayName("POST /account/social/link - 소셜 계정 연동 확인")
+    class ConfirmLink {
+
+        /** 연동 콜백이 하는 것처럼 연동 대기 정보를 Redis에 넣고 key를 돌려준다. */
+        private String putPendingLink(long userId, SocialProvider provider, String providerUserId) {
+            String key = UUID.randomUUID().toString();
+            try {
+                String json = new ObjectMapper().writeValueAsString(PendingSocialLink.builder()
+                        .userId(userId)
+                        .socialProvider(provider)
+                        .providerUserId(providerUserId)
+                        .build());
+                bean(RedisUtil.class).save(RedisKey.SOCIAL_LINK, key, json, 600);
+            } catch (Exception e) {
+                throw new IllegalStateException(e);
+            }
+            return key;
+        }
+
+        @Nested
+        @DisplayName("Http")
+        class Http {
+            @Test
+            @DisplayName("연동을 시작한 본인이면 200과 생성된 소셜 계정을 돌려주고 DB에 연동된다")
+            void success() {
+                AppUser user = createUser();
+                String providerUserId = AccountFixtures.uniqueProviderUserId();
+                String key = putPendingLink(user.getId(), SocialProvider.KAKAO, providerUserId);
+
+                ApiResponse response = client.post("/account/social/link").query("key", key).bearer(login(user))
+                        .send().assertStatus(200);
+
+                assertEquals(user.getId().longValue(), response.json("/userId").asLong(), response::toString);
+                assertEquals("KAKAO", response.json("/socialProvider").asText(), response::toString);
+                assertTrue(bean(SocialAccountRepository.class)
+                        .findBySocialIdentity(SocialProvider.KAKAO, providerUserId).isPresent());
+            }
+
+            @Test
+            @DisplayName("연동을 시작한 유저가 아니면 403이고 연동되지 않으며 key도 사라진다")
+            void otherUser() {
+                AppUser attacker = createUser();
+                AppUser victim = createUser();
+                String providerUserId = AccountFixtures.uniqueProviderUserId();
+                String key = putPendingLink(attacker.getId(), SocialProvider.KAKAO, providerUserId);
+
+                client.post("/account/social/link").query("key", key).bearer(login(victim)).send().assertStatus(403);
+
+                assertTrue(bean(SocialAccountRepository.class)
+                        .findBySocialIdentity(SocialProvider.KAKAO, providerUserId).isEmpty());
+                client.post("/account/social/link").query("key", key).bearer(login(attacker)).send().assertStatus(400);
+            }
+
+            @Test
+            @DisplayName("key는 한 번만 쓸 수 있다. 두 번째는 400")
+            void keyIsOneTime() {
+                AppUser user = createUser();
+                String key = putPendingLink(user.getId(), SocialProvider.GOOGLE, AccountFixtures.uniqueProviderUserId());
+
+                client.post("/account/social/link").query("key", key).bearer(login(user)).send().assertStatus(200);
+                client.post("/account/social/link").query("key", key).bearer(login(user)).send().assertStatus(400);
+            }
+
+            @Test
+            @DisplayName("모르는 key면 400")
+            void unknownKey() {
+                client.post("/account/social/link").query("key", UUID.randomUUID().toString())
+                        .bearer(login(createUser())).send().assertStatus(400);
+            }
+
+            @Test
+            @DisplayName("이미 다른 유저에게 연동된 소셜 계정이면 409")
+            void identityTaken() {
+                String providerUserId = AccountFixtures.uniqueProviderUserId();
+                bean(SocialAccountRepository.class).createSocialAccount(providerUserId, createUser(), SocialProvider.NAVER);
+                AppUser user = createUser();
+                String key = putPendingLink(user.getId(), SocialProvider.NAVER, providerUserId);
+
+                client.post("/account/social/link").query("key", key).bearer(login(user)).send().assertStatus(409);
+            }
+
+            @Test
+            @DisplayName("key가 없으면 422")
+            void missingKey() {
+                client.post("/account/social/link").bearer(login(createUser())).send().assertStatus(422);
+            }
+
+            @Test
+            @DisplayName("토큰이 없으면 401")
+            void noToken() {
+                client.post("/account/social/link").query("key", UUID.randomUUID().toString()).send().assertStatus(401);
             }
         }
     }
