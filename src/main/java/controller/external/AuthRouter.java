@@ -4,11 +4,16 @@ import auth.CurrentUser;
 import com.minihttp.core.route.BaseRouter;
 import com.minihttp.core.route.annotation.Depends;
 import com.minihttp.core.route.annotation.Get;
+import com.minihttp.core.route.annotation.Header;
 import com.minihttp.core.route.annotation.Post;
 import com.minihttp.core.route.annotation.Query;
+import com.minihttp.packet.HttpResponse;
+import com.minihttp.packet.protocol.HttpStatus;
+import constant.SocialProvider;
 import model.dto.AccountData;
 import model.dto.response.TokenResponse;
 import model.dto.response.account.AvailableResponse;
+import service.OAuthClient;
 import service.external.AuthService;
 import service.external.LocalAccountService;
 
@@ -46,8 +51,49 @@ public class AuthRouter extends BaseRouter {
      * @return access / refresh 토큰
      */
     @Post("/social-login")
-    public TokenResponse socialLogin(@Query("code") String code) {
-        return authService.exchangeLoginCode(code);
+    public TokenResponse socialLogin(@Query("code") String code,
+                                     @Header(value = "cookie", required = false) String cookie) {
+        //콜백이 code와 같은 값으로 심은 social_login_code 쿠키가 있어야 한다 (프론트는 credentials 포함으로 요청)
+        return authService.exchangeLoginCode(code, cookie);
+    }
+
+    /**
+     * 소셜 로그인 시작 (GET /auth/build-url?socialProvider={provider}) <br>
+     * 브라우저가 직접 이동하는 주소다. 소셜 로그인 화면으로 302 이동시키면서 state를 HttpOnly 쿠키로 심는다
+     */
+    @Get("/build-url")
+    public HttpResponse buildAuthorizationUrl(SocialProvider socialProvider) {
+        OAuthClient.AuthorizationRequest authorizationRequest = authService.buildAuthorizationUrl(socialProvider);
+
+        HttpResponse response = new HttpResponse(HttpStatus.FOUND);
+        response.header().set("Location", authorizationRequest.url());
+        response.header().set("Set-Cookie", authService.stateCookie(socialProvider, authorizationRequest.state()));
+
+        return response;
+    }
+
+    /**
+     * 소셜 로그인 콜백 (GET /auth/callback/{provider}) <br>
+     * 소셜이 브라우저를 이 주소로 보낸다. 성공/실패 모두 프론트 주소로 302 이동시키고 state 쿠키를 지운다 <br>
+     * 사용자가 동의 화면에서 취소하면 code 없이 error=access_denied만 오므로 code, state, error는 모두 선택값이다
+     */
+    @Get("/callback/{provider}")
+    public HttpResponse handleCallBack(SocialProvider provider,
+                                       @Query(value = "code", required = false) String code,
+                                       @Query(value = "state", required = false) String state,
+                                       @Query(value = "error", required = false) String error,
+                                       @Header(value = "cookie", required = false) String cookie) {
+        AuthService.CallbackResult result = authService.handleCallback(provider, code, state, error, cookie);
+
+        HttpResponse response = new HttpResponse(HttpStatus.FOUND);
+        response.header().set("Location", result.location());
+        response.header().add("Set-Cookie", authService.expiredStateCookie(provider));
+        //로그인/회원가입 성공이면 프론트 주소에 붙인 code/key와 같은 값의 쿠키도 심는다
+        if (result.cookie() != null) {
+            response.header().add("Set-Cookie", result.cookie());
+        }
+
+        return response;
     }
 
     /**
