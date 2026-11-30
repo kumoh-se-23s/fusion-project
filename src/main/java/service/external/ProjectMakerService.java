@@ -1,6 +1,7 @@
 package service.external;
 
 import constant.ProjectState;
+import exception.DonateExistException;
 import exception.InvalidUserException;
 import exception.NotFoundException;
 import exception.OutOfRangeException;
@@ -163,6 +164,11 @@ public class ProjectMakerService extends BaseService {
 
             if (!Objects.equals(project.getMaker().getId(), makerId)) {
                 throw new InvalidUserException();
+            }
+            List<Donate> donateList = donateRepository.findByRewards(rewardRepository.findByProjectId(projectId));
+
+            if (!donateList.isEmpty()) {
+                throw new DonateExistException();
             }
 
             return new DeleteResponse(projectRepository.delete(projectId));
