@@ -2,12 +2,18 @@ package repository;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import model.domain.AppUser;
 import model.domain.Project;
 import model.domain.Reward;
+import repository.manager.LockModeType;
 
 public class RewardRepository extends BaseRepositoryImpl<Reward, Long> {
+
+    public Optional<Project> findProjectForRewardChange(Long projectId) {
+        return Optional.ofNullable(entityManager.findWithLock(Project.class, projectId, LockModeType.PESSIMISTIC_WRITE));
+    }
 
     // 프로젝트로 리워드찾기
     public List<Reward> findByProjectId(Long projectId) {
