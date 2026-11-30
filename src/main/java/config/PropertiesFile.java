@@ -32,7 +32,7 @@ public final class PropertiesFile {
 
     //필수 설정값
     public String get(String key) {
-        String value = properties.getProperty(key);
+        String value = lookup(key);
         if (value == null || value.isBlank()) {
             throw new IllegalStateException("Missing property '" + key + "' in " + fileName);
         }
@@ -40,8 +40,15 @@ public final class PropertiesFile {
     }
 
     public String get(String key, String defaultValue) {
-        String value = properties.getProperty(key);
+        String value = lookup(key);
         return (value == null || value.isBlank()) ? defaultValue : value.trim();
+    }
+
+    //같은 이름의 JVM 시스템 프로퍼티(-Dkey=value)가 있으면 파일 값보다 먼저 쓴다
+    //테스트나 배포 환경에서 파일을 고치지 않고 값만 바꿀 때 쓴다 (예: apiTest의 front-url)
+    private String lookup(String key) {
+        String override = System.getProperty(key);
+        return override != null ? override : properties.getProperty(key);
     }
 
     public int getInt(String key, int defaultValue) {
