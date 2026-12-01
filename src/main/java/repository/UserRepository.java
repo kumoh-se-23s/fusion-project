@@ -55,7 +55,7 @@ public class UserRepository extends BaseRepositoryImpl<AppUser,Long> {
 
     public List<AppUser> findByNickName(String nickName) {
         return find(Filter.builder()
-                .conditions(Map.of("nickname", nickName))
+                .likes(Map.of("nickname", nickName))
                 .build()
         );
     }

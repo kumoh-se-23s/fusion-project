@@ -83,31 +83,37 @@ public class ProjectQueryService extends BaseService {
             }
 
             Order order = projectSearchType.getOrder();
-            AppUser maker = null;
+            List<AppUser> makers = List.of();
             if (makerNickName != null && !makerNickName.isBlank()) {
-                maker = userRepository.findByNickName(makerNickName)
-                            .stream()
-                            .findFirst()
-                            .orElseThrow(NotFoundException::new);
-                boolean isMaker = userRoleRelationRepository.findByUserId(maker.getId())
-                        .stream().anyMatch(u -> u.getRole().getRole() == Role.MAKER);
-                if (!isMaker) {
+                List<AppUser> users = userRepository.findByNickName(makerNickName);
+                if (users.isEmpty()) {
+                    throw new NotFoundException();
+                }
+                makers = userRoleRelationRepository.findByUsers(users)
+                        .stream()
+                        .filter(u -> u.getRole().getRole() == Role.MAKER)
+                        .map(UserRoleRelation::getUser)
+                        .distinct()
+                        .toList();
+
+                if (makers.isEmpty()) {
                     throw new NotMakerException();
                 }
             }
 
-            Category category = null;
+            List<Category> categorys = List.of();
             if (categoryName != null && !categoryName.isBlank()) {
-                category = categoryRepository.findByName(categoryName)
-                    .stream()
-                    .findFirst()
-                    .orElseThrow(NotFoundException::new);
+                categorys = categoryRepository.findByName(categoryName);
+
+                if(categorys.isEmpty()) {
+                    throw new NotFoundException();
+                }
             }
 
             List<Project> projectList = projectRepository.findByFilter(
                 title,
-                maker,
-                category,
+                makers,
+                categorys,
                 projectStateList,
                 limit,
                 Sort.by(order)
