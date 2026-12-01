@@ -28,6 +28,8 @@ public class TokenWhitelistMiddleware implements Middleware {
 
     @Override
     public HttpResponse handle(HttpRequest request, Handler next) throws Exception {
+        //Secure Shema (검색 기능 같은 것들은 게스트들도 가능해야한다)
+
         String jwt = extractToken(request);
 
         String jti = jwtTokenProvider.getJti(jwt);
@@ -41,16 +43,18 @@ public class TokenWhitelistMiddleware implements Middleware {
             }
             //RefreshToken이 들어온 경우
             else if (Objects.equals(tokenType, "refresh")) {
-                String newAccessToken = jwtTokenProvider.createAccessToken(userId);
-                String newRefreshToken = jwtTokenProvider.createRefreshToken(userId);
 
-                String newAccessJti = jwtTokenProvider.getJti(newAccessToken);
-                String newRefreshJti = jwtTokenProvider.getJti(newRefreshToken);
-
-                redisUtil.save(RedisKey.ACCESS, userId, newAccessJti, AuthProperties.getInt("ACCESS_TOKEN_EXPIRE_SECONDS", 0));
-                redisUtil.save(RedisKey.REFRESH, userId, newRefreshJti, AuthProperties.getInt("REFRESH_TOKEN_EXPIRE_SECONDS", 0));
-
-                return new JsonResponse(new TokenResponse(newAccessToken, newRefreshToken));
+                return next.handle(request);
+//                String newAccessToken = jwtTokenProvider.createAccessToken(userId);
+//                String newRefreshToken = jwtTokenProvider.createRefreshToken(userId);
+//
+//                String newAccessJti = jwtTokenProvider.getJti(newAccessToken);
+//                String newRefreshJti = jwtTokenProvider.getJti(newRefreshToken);
+//
+//                redisUtil.save(RedisKey.ACCESS, userId, newAccessJti, AuthProperties.getInt("ACCESS_TOKEN_EXPIRE_SECONDS", 0));
+//                redisUtil.save(RedisKey.REFRESH, userId, newRefreshJti, AuthProperties.getInt("REFRESH_TOKEN_EXPIRE_SECONDS", 0));
+//
+//                return new JsonResponse(new TokenResponse(newAccessToken, newRefreshToken));
             } else {
                 throw new InvalidTokenException();
             }
