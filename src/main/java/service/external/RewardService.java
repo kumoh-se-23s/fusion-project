@@ -389,7 +389,7 @@ public class RewardService extends BaseService {
         }
 
         projectRepository.update(projectId, updates)
-                .orElseThrow(() -> new TransactionException("프로젝트 목표금액 갱신에 실패했습니다."));
+                .orElseThrow(() -> new NotFoundException("프로젝트 목표금액 갱신에 실패했습니다."));
     }
 
     /**
