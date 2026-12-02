@@ -23,6 +23,7 @@ import support.ApiResponse;
 import support.ApiTest;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.List;
@@ -40,7 +41,7 @@ import static org.junit.jupiter.api.Assertions.*;
 @DisplayName("RewardRouter (/reward)")
 class RewardRouterTest extends ApiTest {
 
-    private static final LocalDateTime PROVIDE_DATE = LocalDateTime.of(2027, 3, 1, 10, 0, 0);
+    private static final LocalDateTime PROVIDE_DATE = LocalDate.now().atStartOfDay();
 
     private RewardService rewardService() {
         return bean(RewardService.class);
@@ -63,7 +64,7 @@ class RewardRouterTest extends ApiTest {
                 .projectFk(projectId)
                 .rewardName(unique("reward"))
                 .rewardText("설명")
-                .provideDate(PROVIDE_DATE)
+                .provideDate(PROVIDE_DATE.plusDays(1))
                 .rewardPerAmount(new BigDecimal("15000"))
                 .rewardMaxQuantity(5L);
     }
@@ -297,6 +298,7 @@ class RewardRouterTest extends ApiTest {
                         validRequest(projectId).rewardName(null).build(),
                         validRequest(projectId).rewardName("  ").build(),
                         validRequest(projectId).provideDate(null).build(),
+                        validRequest(projectId).provideDate(PROVIDE_DATE.minusDays(1)).build(),
                         validRequest(projectId).rewardPerAmount(null).build(),
                         validRequest(projectId).rewardPerAmount(BigDecimal.ZERO).build(),
                         validRequest(projectId).rewardMaxQuantity(null).build(),

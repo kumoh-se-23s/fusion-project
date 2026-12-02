@@ -23,6 +23,7 @@ import repository.RewardRepository;
 import service.BaseService;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -68,6 +69,11 @@ public class RewardService extends BaseService {
         if (request.getProvideDate() == null) {
             throw new LimitNumberOutException(
                     "리워드 제공 예정일이 없습니다.");
+        }
+
+        if (request.getProvideDate().toLocalDate().isBefore(LocalDate.now())) {
+            throw new LimitNumberOutException(
+                    "리워드 제공 예정일은 오늘보다 빠를 수 없습니다.");
         }
 
         if (request.getRewardPerAmount() == null
