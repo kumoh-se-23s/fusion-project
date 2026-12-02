@@ -20,7 +20,7 @@ public @interface Column {
     int length() default 255;
 
     //BigDecimal의 DECIMAL(precision, scale)
-    int precision() default 19;
+    int precision() default 65;
 
     int scale() default 2;
 
