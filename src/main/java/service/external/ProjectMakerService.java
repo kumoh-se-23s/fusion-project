@@ -112,7 +112,7 @@ public class ProjectMakerService extends BaseService {
             if (project.getEndDate() == null || project.getStartDate() == null) {
                 throw new NotNullException("Date is Null");
             }
-            if (LocalDate.now().atStartOfDay().isBefore(project.getStartDate())) {
+            if (!LocalDate.now().atStartOfDay().isBefore(project.getStartDate())) {
                 throw new OutOfRangeException("startDate must be after today");
             }
             if (!project.getEndDate().isAfter(project.getStartDate())) {
