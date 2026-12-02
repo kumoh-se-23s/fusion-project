@@ -83,7 +83,7 @@ public class AdminProjectControlService extends BaseService {
             if (project.getEndDate() == null || project.getStartDate() == null) {
                 throw new NotNullException("Date is Null");
             }
-            if (project.getStartDate().isBefore(LocalDate.now().atStartOfDay())) {
+            if (!project.getStartDate().isBefore(LocalDate.now().atStartOfDay())) {
                 throw new OutOfRangeException("startDate must be after today");
             }
             if (!project.getEndDate().isAfter(project.getStartDate())) {
