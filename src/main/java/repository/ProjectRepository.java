@@ -3,12 +3,10 @@ package repository;
 import constant.ProjectState;
 import model.domain.AppUser;
 import model.domain.Category;
-import model.domain.DenyProject;
 import model.domain.Project;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -52,8 +50,8 @@ public class ProjectRepository extends BaseRepositoryImpl<Project, Long> {
     }
     public List<Project> findByFilter(
             String title,
-            AppUser maker,
-            Category category,
+            List<AppUser> makers,
+            List<Category> categorys,
             List<ProjectState> stateList,
             Integer limit,
             Sort sort
@@ -64,16 +62,16 @@ public class ProjectRepository extends BaseRepositoryImpl<Project, Long> {
                 .build();
 
         if (title != null && !title.isBlank()) {
-            filter.and("title", title);
+            filter.like("title", title);
         }
-        if (category != null) {
-            filter.and("category", category);
+        if (!categorys.isEmpty()) {
+            filter.and("category", categorys);
         }
         if (!stateList.isEmpty()) {
             filter.and("state", stateList);
         }
-        if (maker != null) {
-            filter.and("maker", maker);
+        if (!makers.isEmpty()) {
+            filter.and("maker", makers);
         }
 
         return find(filter);

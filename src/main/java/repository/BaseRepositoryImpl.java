@@ -90,6 +90,7 @@ public abstract class BaseRepositoryImpl<T extends BaseDomain, ID> implements Ba
     public boolean isExist(Filter filter) {
         return !find(Filter.builder()
                 .conditions(filter == null ? Map.of() : filter.getConditions())
+                .likes(filter == null ? Map.of() : filter.getLikes())
                 .limit(1)
                 .build()).isEmpty();
     }
@@ -142,7 +143,13 @@ public abstract class BaseRepositoryImpl<T extends BaseDomain, ID> implements Ba
                 query.whereEqual(column, toQueryValue(info, value));
             }
         });
-
+        filter.getLikes().forEach((field, keyword) -> {
+            ColumnInfo info = metadata.getColumnByField(field);
+            if (info.isRelation()) {
+                throw new QueryErrorException("'" + field + "' cannot be used with LIKE");
+            }
+            query.whereLike(info.columnName(), keyword);
+        });
         for (Order order : filter.getSort().getOrders()) {
             String column = metadata.getColumnByField(order.field()).columnName();
             if (order.direction() == OrderDirection.DESC) {

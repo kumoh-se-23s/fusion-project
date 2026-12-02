@@ -213,9 +213,13 @@ public class AuthService extends BaseService {
 
     //실패 시 프론트로 돌려보낼 주소. 프론트는 error 코드로 분기하고 message를 보여 준다
     private String errorRedirectUrl(String baseUrl, String error, String message) {
-        return baseUrl
-                + "?error=" + URLEncoder.encode(error, StandardCharsets.UTF_8)
-                + "&message=" + URLEncoder.encode(message, StandardCharsets.UTF_8);
+        return appendQuery(baseUrl, "error=" + URLEncoder.encode(error, StandardCharsets.UTF_8)
+                + "&message=" + URLEncoder.encode(message, StandardCharsets.UTF_8));
+    }
+
+    //프론트 주소에 쿼리를 붙인다. 주소에 이미 쿼리가 있으면(예: /my?tab=profile) ?가 아니라 &로 이어 붙인다
+    private String appendQuery(String baseUrl, String query) {
+        return baseUrl + (baseUrl.contains("?") ? "&" : "?") + query;
     }
 
     //연동: 소셜 계정 정보를 연동 대기로 저장하고, 프론트가 확인 요청에 쓸 key를 붙여 front-link-url로 보낸다
@@ -238,7 +242,7 @@ public class AuthService extends BaseService {
             throw new InvalidException("직렬화과정 오류");
         }
 
-        return AuthProperties.get("front-link-url") + "?key=" + key + "&provider=" + socialProvider.name();
+        return appendQuery(AuthProperties.get("front-link-url"), "key=" + key + "&provider=" + socialProvider.name());
     }
 
     //로그인/회원가입: 연동된 소셜 계정이면 로그인 키를, 처음 온 유저면 회원가입 키를 Redis에 저장한다
@@ -254,7 +258,7 @@ public class AuthService extends BaseService {
         if (linkedAccount.isPresent()) {
             redisUtil.save(RedisKey.SOCIAL_LOGIN, key, linkedAccount.get().getAppUser().getId(), SOCIAL_KEY_EXPIRE_SECONDS);
 
-            return new CallbackResult(AuthProperties.get("front-url") + "?code=" + key,
+            return new CallbackResult(appendQuery(AuthProperties.get("front-url"), "code=" + key),
                     CookieUtil.build(LOGIN_CODE_COOKIE_NAME, key, LOGIN_CODE_COOKIE_PATH, SOCIAL_KEY_EXPIRE_SECONDS, isSecure(socialProvider)));
         }
 
@@ -279,7 +283,7 @@ public class AuthService extends BaseService {
             throw new InvalidException("직렬화과정 오류");
         }
 
-        return new CallbackResult(AuthProperties.get("front-signup-url") + "?key=" + key,
+        return new CallbackResult(appendQuery(AuthProperties.get("front-signup-url"), "key=" + key),
                 CookieUtil.build(SIGNUP_KEY_COOKIE_NAME, key, SIGNUP_KEY_COOKIE_PATH, SOCIAL_KEY_EXPIRE_SECONDS, isSecure(socialProvider)));
     }
 
@@ -367,4 +371,19 @@ public class AuthService extends BaseService {
 
         return new TokenResponse(accessToken, refreshToken);
     }
+
+    public TokenResponse reIssueTokenPair(long userId) {
+        String accessToken = jwtTokenProvider.createAccessToken(userId);
+        String refreshToken = jwtTokenProvider.createRefreshToken(userId);
+
+        redisUtil.delete(RedisKey.ACCESS, userId);
+        redisUtil.delete(RedisKey.REFRESH, userId);
+
+        //Redis 저장 시간 = JWT 만료 시간 (setex는 초 단위)
+        redisUtil.save(RedisKey.ACCESS, userId, jwtTokenProvider.getJti(accessToken), AuthProperties.getInt("ACCESS_TOKEN_EXPIRE_SECONDS", 0));
+        redisUtil.save(RedisKey.REFRESH, userId, jwtTokenProvider.getJti(refreshToken), AuthProperties.getInt("REFRESH_TOKEN_EXPIRE_SECONDS", 0));
+
+        return new TokenResponse(accessToken, refreshToken);
+    }
+
 }

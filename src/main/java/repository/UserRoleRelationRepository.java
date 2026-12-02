@@ -1,5 +1,6 @@
 package repository;
 
+import model.domain.AppUser;
 import model.domain.UserRoleRelation;
 
 import java.util.List;
@@ -25,6 +26,11 @@ public class UserRoleRelationRepository extends BaseRepositoryImpl<UserRoleRelat
                 .conditions(Map.of("user", userId))
                 .build());
     }
+    public List<UserRoleRelation> findByUsers(List<AppUser> users) {
 
+        return find(Filter.builder()
+                .conditions(Map.of("user", users))
+                .build());
+    }
 
 }

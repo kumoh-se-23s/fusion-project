@@ -24,7 +24,7 @@ public class CategoryRepository extends BaseRepositoryImpl<Category, Long>{
     }
     public List<Category> findByName(String name) {
         return find(Filter.builder()
-                .conditions(Map.of("name", name))
+                .likes(Map.of("name", name))
                 .build()
         );
     }

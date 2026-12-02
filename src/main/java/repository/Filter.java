@@ -16,13 +16,22 @@ import java.util.Map;
 public class Filter {
     @Builder.Default
     private Map<String, Object> conditions = new HashMap<>();
+
+    @Builder.Default
+    private Map<String, String> likes = new HashMap<>();   // 필드명 -> 검색 키워드
+
     @Builder.Default
     private Sort sort = Sort.defaultSort();
+
     private Integer limit;
 
     public void and(String field, Object value) {
-        //빌더로 Map.of 같은 불변 맵이 들어올 수 있으므로 복사해서 추가
         conditions = new HashMap<>(conditions);
         conditions.put(field, value);
+    }
+
+    public void like(String field, String keyword) {
+        likes = new HashMap<>(likes);   // 불변 맵 대비 복사
+        likes.put(field, keyword);
     }
 }
