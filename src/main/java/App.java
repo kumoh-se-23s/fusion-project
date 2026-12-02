@@ -61,6 +61,9 @@ public class App {
                 .exceptionHandler(AppException.class, new AppExceptionHandler())
                 .exceptionHandler(StructureException.class, new StructureExceptionHandler())
                 .exceptionHandler(DatabaseException.class, new DataBaseExceptionHandler())
-                .run(ServerConfig.builder().listen(8080).build());
+                .run(ServerConfig.builder()
+                                 .listen(8080)
+                                 .logHandledExceptions(true)
+                                 .build());
     }
 }
