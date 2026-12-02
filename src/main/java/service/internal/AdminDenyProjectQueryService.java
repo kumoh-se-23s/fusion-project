@@ -27,7 +27,7 @@ public class AdminDenyProjectQueryService extends BaseService {
     public SingleDataResponse<DenyProjectData> getDenyProject(Long denyProjectId) {
         return tx.execute(true, () -> {
             DenyProject denyProject = denyProjectRepository.findById(denyProjectId)
-                    .orElseThrow(NotFoundException::new);
+                    .orElseThrow(() -> new NotFoundException("Not Exist DenyProject"));
 
             return new SingleDataResponse<>(
                     Serializer.toData(denyProject, DenyProjectData.class)
@@ -47,10 +47,13 @@ public class AdminDenyProjectQueryService extends BaseService {
     }
     public DataCollectionResponse<DenyProjectData> getDenyProjectByProject(Long projectId) {
         return tx.execute(true, () -> {
-            List<DenyProject> denyProjectList = denyProjectRepository.findByProject(projectId);
-            if (denyProjectList.isEmpty()) {
-                throw new NotFoundException("Not Found Deny Project");
+
+            if (!projectRepository.isExistById(projectId)) {
+                throw new NotFoundException("Not Exist Project");
             }
+
+            List<DenyProject> denyProjectList = denyProjectRepository.findByProject(projectId);
+
             return DataCollectionResponse.<DenyProjectData>builder()
                     .datas(Serializer.toDataList(denyProjectList, DenyProjectData.class))
                     .amount((long) denyProjectList.size())

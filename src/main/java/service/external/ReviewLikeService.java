@@ -16,6 +16,7 @@ import repository.UserRepository;
 import service.BaseService;
 
 import java.util.Objects;
+import java.util.Optional;
 
 /**
  * 리뷰의 좋아요를 관리하는 서비스 클래스
@@ -32,10 +33,12 @@ public class ReviewLikeService extends BaseService {
     public IdResponse createReviewLike(Long ReviewId, Long userId, LikeRequest request) {
         return tx.execute(() -> {
             Review review = reviewRepository.findById(ReviewId)
-                .orElseThrow(NotFoundException::new);
+                    .orElseThrow(() -> new NotFoundException("Not Exist Review"));
+
 
             AppUser user = userRepository.findById(userId)
-                .orElseThrow(NotFoundException::new);
+                    .orElseThrow(() -> new NotFoundException("Not Exist User"));
+
 
             updateLikeValue(review, request.getLikeType(), 1);
 
@@ -57,7 +60,8 @@ public class ReviewLikeService extends BaseService {
         return tx.execute(() -> {
             ReviewLike reviewLike = reviewLikeRepository.findByReviewAndUser(ReviewId, userId).stream()
                     .findFirst()
-                    .orElseThrow(NotFoundException::new);
+                    .orElseThrow(() -> new NotFoundException("Not Exist ReviewLike"));
+
             if (reviewLike.getLikeType() == request.getLikeType()) {
                 throw new AlreadyExistException("Same Like Type");
             }
@@ -66,7 +70,7 @@ public class ReviewLikeService extends BaseService {
 
             return new IdResponse(
                     reviewLikeRepository.update(reviewLike.getId(), request.toUpdateMap())
-                            .orElseThrow(NotFoundException::new)
+                            .orElseThrow(() -> new NotFoundException("Not Exist ReviewLike"))
                             .getId()
             );
         });
@@ -75,7 +79,8 @@ public class ReviewLikeService extends BaseService {
         return tx.execute(() -> {
             ReviewLike reviewLike = reviewLikeRepository.findByReviewAndUser(ReviewId, userId).stream()
                     .findFirst()
-                    .orElseThrow(NotFoundException::new);
+                    .orElseThrow(() -> new NotFoundException("Not Exist ReviewLike"));
+
             updateLikeValue(reviewLike.getReview(), reviewLike.getLikeType(), -1);
             return new DeleteResponse(reviewLikeRepository.delete(reviewLike.getId()));
         });
@@ -89,12 +94,13 @@ public class ReviewLikeService extends BaseService {
         Long current = likeType ? review.getLikeCount() : review.getDislikeCount();
         current += change;
 
+        Optional<Review> result;
         if (likeType) {
-            return reviewRepository.updateByLike(review.getId(), Math.max(current, 0L))
-                    .orElseThrow(NotFoundException::new);
+            result = reviewRepository.updateByLike(review.getId(), Math.max(current, 0L));
         } else {
-            return reviewRepository.updateByDislike(review.getId(), Math.max(current, 0L))
-                    .orElseThrow(NotFoundException::new);
+            result = reviewRepository.updateByDislike(review.getId(), Math.max(current, 0L));
         }
+
+        return result.orElseThrow(() -> new NotFoundException("Not Exist Review"));
     }
 }

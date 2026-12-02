@@ -27,18 +27,14 @@ public class AdminDenyProjectControlService extends BaseService {
 
     public IdResponse createDenyProject(Long projectId, DenyProjectRequest dto) {
         return tx.execute(false, () -> {
-            Project project = projectRepository.findById(projectId)
-                    .orElseThrow(NotFoundException::new);
+            Project project = projectRepository.update(projectId, Map.of("state", ProjectState.REJECTED))
+                    .orElseThrow(() -> new NotFoundException("Not Exist Project"));
+
 
             DenyProject denyProject = DenyProject.builder()
                     .project(project)
                     .reason(dto.getDenyReason())
                     .build();
-
-            projectRepository.update(
-                    projectId,
-                    Map.of("state", ProjectState.REJECTED)
-            );
 
             return new IdResponse(
                 denyProjectRepository.create(denyProject)
@@ -50,12 +46,11 @@ public class AdminDenyProjectControlService extends BaseService {
     public IdResponse editDenyProject(Long denyProjectId, DenyProjectRequest dto) {
         return tx.execute(false, () -> {
             DenyProject denyProject =  denyProjectRepository.update(denyProjectId, dto.toUpdateMap())
-                        .orElseThrow(NotFoundException::new);
+                        .orElseThrow(() -> new NotFoundException("Not Exist DenyProject"));
 
-            projectRepository.update(
-                    denyProject.getProject().getId(),
-                    Map.of("state", ProjectState.REJECTED)
-            );
+            //프로젝트가 이미 삭제된 경우 오류 처리 -> 트랜잭션 롤백을 통해 denyProject도 변경이 되지 않음
+            projectRepository.update(denyProject.getProject().getId(), Map.of("state", ProjectState.REJECTED))
+                    .orElseThrow(() -> new NotFoundException("Not Exist Project"));
 
             return new IdResponse(denyProject.getId());
         });
@@ -63,8 +58,9 @@ public class AdminDenyProjectControlService extends BaseService {
 
     public DeleteResponse deleteDenyProject(Long denyProjectId) {
         return tx.execute(false, () -> {
-            DenyProject denyProject = denyProjectRepository.findById(denyProjectId)
-                    .orElseThrow(NotFoundException::new);
+            if (!denyProjectRepository.isExistById(denyProjectId)) {
+                throw new NotFoundException("Not Exist DenyProject");
+            }
 
             return new DeleteResponse(denyProjectRepository.delete(denyProjectId));
         });

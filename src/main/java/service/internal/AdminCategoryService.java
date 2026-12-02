@@ -46,7 +46,7 @@ public class AdminCategoryService extends BaseService {
         return tx.execute(true, () -> {
 
             Category category = categoryRepository.findById(categoryId)
-                    .orElseThrow(NotFoundException::new);
+                    .orElseThrow(() -> new NotFoundException("Not Exist Category"));
 
             return new SingleDataResponse<>(Serializer.toData(category, CategoryData.class));
 
@@ -72,9 +72,7 @@ public class AdminCategoryService extends BaseService {
             }
 
             Category category = categoryRepository.update(categoryId, dto.toUpdateMap())
-                    .orElseThrow(NotFoundException::new);
-
-
+                    .orElseThrow(() -> new NotFoundException("Not Exist Category"));
 
             return new IdResponse(category.getId());
         });
@@ -82,12 +80,11 @@ public class AdminCategoryService extends BaseService {
 
     public DeleteResponse deleteCategory(Long categoryId) {
         return tx.execute(false, () ->{
-            Category category =  categoryRepository.findById(categoryId)
-                    .orElseThrow(NotFoundException::new);
+            if (!categoryRepository.isExistById(categoryId)) {
+                throw new NotFoundException("Not Exist Category");
+            }
 
-            return new DeleteResponse(
-                    categoryRepository.delete(categoryId)
-            );
+            return new DeleteResponse(categoryRepository.delete(categoryId));
         });
     }
 

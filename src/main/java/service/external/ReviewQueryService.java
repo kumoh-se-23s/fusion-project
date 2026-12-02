@@ -10,6 +10,7 @@ import model.dto.ReviewData;
 import model.dto.response.DataCollectionResponse;
 import model.dto.response.ImageData;
 import model.dto.response.SingleDataResponse;
+import repository.ProjectRepository;
 import repository.ReviewRepository;
 import repository.RewardRepository;
 import service.BaseService;
@@ -27,11 +28,13 @@ public class ReviewQueryService extends BaseService {
 
     private final ReviewRepository reviewRepository;
     private final RewardRepository rewardRepository;
+    private final ProjectRepository projectRepository;
 
     public SingleDataResponse<ReviewData> getReview(Long reviewId) {
         return tx.execute(true, () -> {
             Review review = reviewRepository.findById(reviewId)
-                    .orElseThrow(NotFoundException::new);
+                    .orElseThrow(() -> new NotFoundException("Not Exist Review"));
+
             return SingleDataResponse.<ReviewData>builder()
                     .data(Serializer.toData(review, ReviewData.class))
                     .build();
@@ -48,9 +51,12 @@ public class ReviewQueryService extends BaseService {
     }
     public DataCollectionResponse<ReviewData> getRewardReview(Long rewardId) {
         return tx.execute(true, () -> {
-            Reward reward = rewardRepository.findById(rewardId)
-                    .orElseThrow(NotFoundException::new);
+            if (!rewardRepository.isExistById(rewardId)) {
+                throw new NotFoundException("Not Exist Reward");
+            }
+
             List<ReviewData> dtoList = Serializer.toDataList(reviewRepository.findByReward(rewardId), ReviewData.class);
+
             return DataCollectionResponse.<ReviewData>builder()
                 .datas(dtoList)
                 .amount((long) dtoList.size())
@@ -60,6 +66,10 @@ public class ReviewQueryService extends BaseService {
 
     public DataCollectionResponse<ReviewData> getProjectReview(Long projectId) {
         return tx.execute(true, () -> {
+            if (!projectRepository.isExistById(projectId)) {
+                throw new NotFoundException("Not Exist Project");
+            }
+
             List<Reward> rewardList = rewardRepository.findByProjectId(projectId);
             List<ReviewData> dtoList = Serializer.toDataList(reviewRepository.findByRewards(rewardList), ReviewData.class);
             return DataCollectionResponse.<ReviewData>builder()
@@ -70,7 +80,8 @@ public class ReviewQueryService extends BaseService {
     }
     public ImageData getReviewImage(Long projectId) {
         Review review = reviewRepository.findById(projectId)
-                .orElseThrow(NotFoundException::new);
+                .orElseThrow(() -> new NotFoundException("Not Exist Review"));
+
         if (review.getImgFile() == null || review.getImgFile().length == 0) {
             throw new EmptyImageException();
         }

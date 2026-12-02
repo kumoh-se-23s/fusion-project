@@ -25,7 +25,7 @@ public class AdminReviewQueryService extends BaseService {
     public SingleDataResponse<ReviewData> getReview(Long reviewId) {
         return tx.execute(true, () -> {
             Review review = reviewRepository.findById(reviewId)
-                .orElseThrow(NotFoundException::new);
+                .orElseThrow(() -> new NotFoundException("Not Exist Review"));
 
             return new SingleDataResponse<>(
                 Serializer.toData(review, ReviewData.class)

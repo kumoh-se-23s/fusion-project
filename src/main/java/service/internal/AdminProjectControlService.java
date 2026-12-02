@@ -12,6 +12,8 @@ import model.dto.response.IdResponse;
 import repository.*;
 import service.BaseService;
 
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -37,12 +39,13 @@ public class AdminProjectControlService extends BaseService {
     public IdResponse updateProjectApprove(Long projectId) {
         return tx.execute(false, () -> {
             Project project = projectRepository.findById(projectId)
-                    .orElseThrow(NotFoundException::new);
+                    .orElseThrow(() -> new NotFoundException("Not Exist Project"));
+
             if (project.getState() != ProjectState.PENDING_APPROVAL) {
                 throw new NotPendingProjectException();
             }
             Project approved = projectRepository.updateByApprove(project.getId())
-                    .orElseThrow(NotFoundException::new);
+                    .orElseThrow(() -> new NotFoundException("Not Exist Project"));
 
             boolean isMaker = userRoleRelationRepository.findByUserId(approved.getMaker().getId())
                         .stream().anyMatch(u -> u.getRole().getRole() == Role.MAKER);
@@ -65,11 +68,11 @@ public class AdminProjectControlService extends BaseService {
         return tx.execute(false, () -> {
 
             AppUser maker = userRepository.findById(request.getMakerId())
-                    .orElseThrow(NotFoundException::new);
+                    .orElseThrow(() -> new NotFoundException("Not Exist Maker"));
 
 
             Category category = categoryRepository.findById(request.getCategoryId())
-                    .orElseThrow(NotFoundException::new);
+                    .orElseThrow(() -> new NotFoundException("Not Exist Category"));
 
             Project project = Serializer.toDomain(request.getRequest(), Project.class)
                     .toBuilder()
@@ -77,8 +80,13 @@ public class AdminProjectControlService extends BaseService {
                     .category(category)
                     .build();
 
-
-            if (project.getEndDate() == null || !project.getEndDate().isAfter(project.getStartDate())) {
+            if (project.getEndDate() == null || project.getStartDate() == null) {
+                throw new NotNullException("Date is Null");
+            }
+            if (project.getStartDate().isBefore(LocalDate.now().atStartOfDay())) {
+                throw new OutOfRangeException("startDate must be after today");
+            }
+            if (!project.getEndDate().isAfter(project.getStartDate())) {
                 throw new OutOfRangeException("endDate must be after startDate");
             }
 
@@ -90,24 +98,30 @@ public class AdminProjectControlService extends BaseService {
     public IdResponse editProject(Long projectId, AdminProjectRequest request) {
         return tx.execute(false, () -> {
             Map<String, Object> dtoMap = new HashMap<>();
+
             if (request.getRequest() != null) {
                 dtoMap.putAll(request.getRequest().toUpdateMap());
             }
-            if (request.getCategoryId() != null) {
-                Category category = categoryRepository.findById(request.getCategoryId())
-                        .orElseThrow(NotFoundException::new);
 
+            if (request.getCategoryId() != null) {
+                if (!categoryRepository.isExistById(request.getCategoryId())) {
+                    throw new NotFoundException("Not Exist Category");
+                }
                 dtoMap.put("category", request.getCategoryId());
             }
+
             if (request.getMakerId() != null) {
-                AppUser appUser = userRepository.findById(request.getMakerId())
-                        .orElseThrow(NotFoundException::new);
+                if (!userRepository.isExistById(request.getMakerId())) {
+                    throw new NotFoundException("Not Exist Maker");
+                }
 
                 dtoMap.put("maker", request.getMakerId());
             }
+
             return new IdResponse(
-                    projectRepository.update(projectId, dtoMap).
-                        orElseThrow(NotFoundException::new).getId()
+                    projectRepository.update(projectId, dtoMap)
+                            .orElseThrow(() -> new NotFoundException("Not Exist Project"))
+                            .getId()
             );
         });
     }
@@ -125,7 +139,8 @@ public class AdminProjectControlService extends BaseService {
         return tx.execute(() -> {
             boolean result = true;
             Project project = projectRepository.findById(projectId)
-                    .orElseThrow(NotFoundException::new);
+                    .orElseThrow(() -> new NotFoundException("Not Exist Project"));
+
             List<ProjectLike> projectLikeList = projectLikeRepository.findByProject(projectId);
             Long projectLikeCount = project.getLikeCount();
             Long projectDislikeCount = project.getDislikeCount();
@@ -142,10 +157,8 @@ public class AdminProjectControlService extends BaseService {
                     }
                 }
             }
-            projectRepository.updateByLike(project.getId(), projectLikeCount)
-                    .orElseThrow(NotFoundException::new);
-            projectRepository.updateByDislike(project.getId(), projectDislikeCount)
-                    .orElseThrow(NotFoundException::new);
+            projectRepository.updateByLike(project.getId(), projectLikeCount);
+            projectRepository.updateByDislike(project.getId(), projectDislikeCount);
 
             return new DeleteResponse(result);
         });

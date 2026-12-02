@@ -37,10 +37,11 @@ public class ReviewCommandService extends BaseService {
     public IdResponse createReview(CreateReviewRequest dto, Long userId) {
         return tx.execute(false, () -> {
             AppUser user = userRepository.findById(userId)
-                    .orElseThrow(NotFoundException::new);
+                    .orElseThrow(() -> new NotFoundException("Not Exist User"));
 
             Reward reward= rewardRepository.findById(dto.getRewardId())
-                    .orElseThrow(NotFoundException::new);
+                    .orElseThrow(() -> new NotFoundException("Not Exist Reward"));
+
 
             List<Donate> donateList = donateRepository.findByUserAndReward(user, reward);
 
@@ -79,7 +80,7 @@ public class ReviewCommandService extends BaseService {
     public IdResponse editReview(Long userId, Long reviewId, ReviewDataRequest request) {
         return tx.execute(false, () -> {
             Review review = reviewRepository.findById(reviewId)
-                    .orElseThrow(NotFoundException::new);
+                    .orElseThrow(() -> new NotFoundException("Not Exist Review"));
 
             if (!Objects.equals(review.getUser().getId(), userId)) {
                 throw new InvalidUserException();
@@ -93,8 +94,9 @@ public class ReviewCommandService extends BaseService {
             Map<String, Object> dtoMap = request.toUpdateMap();
 
             return new IdResponse(
-                    reviewRepository.update(reviewId, dtoMap).
-                        orElseThrow(NotFoundException::new).getId()
+                    reviewRepository.update(reviewId, dtoMap)
+                            .orElseThrow(() -> new NotFoundException("Not Exist Review"))
+                            .getId()
             );
         });
     }
@@ -102,15 +104,13 @@ public class ReviewCommandService extends BaseService {
     public DeleteResponse deleteReview(Long userId, Long reviewId) {
         return tx.execute(false, () -> {
             Review review = reviewRepository.findById(reviewId)
-                        .orElseThrow(NotFoundException::new);
+                        .orElseThrow(() -> new NotFoundException("Not Exist Review"));
 
             if (!Objects.equals(review.getUser().getId(), userId)) {
                 throw new InvalidUserException();
             }
 
-            return new DeleteResponse(
-                    reviewRepository.delete(reviewId)
-            );
+            return new DeleteResponse(reviewRepository.delete(reviewId));
         });
     }
 

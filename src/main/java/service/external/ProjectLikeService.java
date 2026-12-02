@@ -15,6 +15,8 @@ import repository.ProjectRepository;
 import repository.UserRepository;
 import service.BaseService;
 
+import java.util.Optional;
+
 
 /**
  * 프로젝트의 좋아요를 관리하는 서비스 클래스
@@ -32,10 +34,10 @@ public class ProjectLikeService extends BaseService {
     public IdResponse createProjectLike(Long projectId, Long userId, LikeRequest request) {
         return tx.execute(() -> {
             Project project = projectRepository.findById(projectId)
-                    .orElseThrow(NotFoundException::new);
+                    .orElseThrow(() -> new NotFoundException("Not Exist Project"));
 
             AppUser user = userRepository.findById(userId)
-                    .orElseThrow(NotFoundException::new);
+                    .orElseThrow(() -> new NotFoundException("Not Exist User"));
 
             updateLikeValue(project, request.getLikeType(), 1);
 
@@ -57,7 +59,8 @@ public class ProjectLikeService extends BaseService {
         return tx.execute(() -> {
             ProjectLike projectLike = projectLikeRepository.findByProjectAndUser(projectId, userId).stream()
                     .findFirst()
-                    .orElseThrow(NotFoundException::new);
+                    .orElseThrow(() -> new NotFoundException("Not Exist ProjectLike"));
+
             if (projectLike.getLikeType() == request.getLikeType()) {
                 //테스트 오류 안나게 하려면 변경
 //                return projectLike.getId();
@@ -67,7 +70,7 @@ public class ProjectLikeService extends BaseService {
             project = updateLikeValue(project, request.getLikeType(), 1);
 
             projectLike =  projectLikeRepository.update(projectLike.getId(), request.toUpdateMap())
-                            .orElseThrow(NotFoundException::new);
+                    .orElseThrow(() -> new NotFoundException("Not Exist ProjectLike"));
 
             return new IdResponse(projectLike.getId());
         });
@@ -76,7 +79,7 @@ public class ProjectLikeService extends BaseService {
         return tx.execute(() -> {
             ProjectLike projectLike = projectLikeRepository.findByProjectAndUser(projectId, userId).stream()
                     .findFirst()
-                    .orElseThrow(NotFoundException::new);
+                    .orElseThrow(() -> new NotFoundException("Not Exist ProjectLike"));
 
             updateLikeValue(projectLike.getProject(), projectLike.getLikeType(), -1);
 
@@ -91,13 +94,14 @@ public class ProjectLikeService extends BaseService {
         Long current = likeType ? project.getLikeCount() : project.getDislikeCount();
         current += change;
 
+        Optional<Project> result;
         if (likeType) {
-            return projectRepository.updateByLike(project.getId(), Math.max(current, 0L))
-                    .orElseThrow(NotFoundException::new);
+            result =  projectRepository.updateByLike(project.getId(), Math.max(current, 0L));
         } else {
-            return projectRepository.updateByDislike(project.getId(), Math.max(current, 0L))
-                    .orElseThrow(NotFoundException::new);
+            result = projectRepository.updateByDislike(project.getId(), Math.max(current, 0L));
         }
+        return result.orElseThrow(() -> new NotFoundException("Not Exist Project"));
+
     }
 }
 

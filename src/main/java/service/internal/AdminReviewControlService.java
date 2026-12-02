@@ -29,16 +29,15 @@ public class AdminReviewControlService extends BaseService {
     private final ReviewLikeRepository reviewLikeRepository;
     private final ReviewRepository reviewRepository;
     private final UserRepository userRepository;
-    private final DonateRepository donateRepository;
     private final RewardRepository rewardRepository;
 
     public IdResponse createReview(AdminReviewRequest dto) {
         return tx.execute(false, () -> {
             AppUser user = userRepository.findById(dto.getUserId())
-                    .orElseThrow(NotFoundException::new);
+                    .orElseThrow(() -> new NotFoundException("Not Exist User"));
 
-            Reward reward= rewardRepository.findById(dto.getRewardId())
-                    .orElseThrow(NotFoundException::new);
+            Reward reward = rewardRepository.findById(dto.getRewardId())
+                    .orElseThrow(() -> new NotFoundException("Not Exist Reward"));
 
 
             Review review = Serializer.toDomain(dto.getRequest(), Review.class)
@@ -59,9 +58,10 @@ public class AdminReviewControlService extends BaseService {
     public IdResponse editReview(Long reviewId, AdminReviewRequest dto) {
         return tx.execute(false, () -> {
             Map<String, Object> dtoMap = dto.getRequest().toUpdateMap();
+
             if (dto.getRewardId() != null) {
                 Reward reward = rewardRepository.findById(dto.getRewardId())
-                        .orElseThrow(NotFoundException::new);
+                        .orElseThrow(() -> new NotFoundException("Not Exist Reward"));
 
 
                 dtoMap.put("reward", reward);
@@ -72,7 +72,7 @@ public class AdminReviewControlService extends BaseService {
                 throw new OutOfRangeException("Rating must be between " + MIN_RATING + " and " + MAX_RATING);
             }
             Review review = reviewRepository.update(reviewId, dtoMap)
-                    .orElseThrow(NotFoundException::new);
+                    .orElseThrow(() -> new NotFoundException("Not Exist Review"));
 
             return new IdResponse(review.getId());
         });
@@ -80,8 +80,9 @@ public class AdminReviewControlService extends BaseService {
 
     public DeleteResponse deleteReview(Long reviewId) {
         return tx.execute(false, () ->{
-            Review review =  reviewRepository.findById(reviewId)
-                    .orElseThrow(NotFoundException::new);
+            if (!reviewRepository.isExistById(reviewId)) {
+                throw new NotFoundException("Not Exist Review");
+            }
 
             return new DeleteResponse(
                     reviewRepository.delete(reviewId)
@@ -93,10 +94,13 @@ public class AdminReviewControlService extends BaseService {
         return tx.execute(() -> {
             boolean result = true;
             Review review = reviewRepository.findById(reviewId)
-                    .orElseThrow(NotFoundException::new);
+                    .orElseThrow(() -> new NotFoundException("Not Exist Review"));
+
             List<ReviewLike> reviewLikeList = reviewLikeRepository.findByReview(reviewId);
+
             Long reviewLikeCount = review.getLikeCount();
             Long reviewDislikeCount = review.getDislikeCount();
+
             for (ReviewLike reviewLike : reviewLikeList) {
                 Boolean reviewType = reviewLike.getLikeType();
 
@@ -110,10 +114,9 @@ public class AdminReviewControlService extends BaseService {
                     }
                 }
             }
-            reviewRepository.updateByLike(review.getId(), reviewLikeCount)
-                    .orElseThrow(NotFoundException::new);
-            reviewRepository.updateByDislike(review.getId(), reviewDislikeCount)
-                    .orElseThrow(NotFoundException::new);
+
+            reviewRepository.updateByLike(review.getId(), reviewLikeCount);
+            reviewRepository.updateByDislike(review.getId(), reviewDislikeCount);
 
             return new DeleteResponse(result);
         });

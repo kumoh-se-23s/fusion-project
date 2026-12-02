@@ -333,10 +333,10 @@ class AdminDenyProjectRouterTest extends ApiTest {
                 Project project = createProject(ProjectState.PENDING_APPROVAL);
 
                 ApiResponse response = client.get("/internal/project/deny/reason/" + project.getId())
-                        .send().assertStatus(404);
-//
-//                assertEquals(0, response.json("/amount").asLong());
-//                assertEquals(0, response.json("/datas").size());
+                        .send();
+
+                assertEquals(0, response.json("/amount").asLong());
+                assertEquals(0, response.json("/datas").size());
             }
 
             @Test

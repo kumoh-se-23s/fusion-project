@@ -88,7 +88,7 @@ public class ProjectQueryService extends BaseService {
                 maker = userRepository.findByNickName(makerNickName)
                             .stream()
                             .findFirst()
-                            .orElseThrow(NotFoundException::new);
+                            .orElseThrow(() -> new NotFoundException("Not Exist UserName"));
                 boolean isMaker = userRoleRelationRepository.findByUserId(maker.getId())
                         .stream().anyMatch(u -> u.getRole().getRole() == Role.MAKER);
                 if (!isMaker) {
@@ -101,7 +101,7 @@ public class ProjectQueryService extends BaseService {
                 category = categoryRepository.findByName(categoryName)
                     .stream()
                     .findFirst()
-                    .orElseThrow(NotFoundException::new);
+                    .orElseThrow(() -> new NotFoundException("Not Exist CategoryName"));
             }
 
             List<Project> projectList = projectRepository.findByFilter(
@@ -122,7 +122,7 @@ public class ProjectQueryService extends BaseService {
     public SingleDataResponse<ProjectData> getProject(Long projectId) {
         return tx.execute(true, () -> {
             Project project = projectRepository.findById(projectId)
-                .orElseThrow(NotFoundException::new);
+                .orElseThrow(() -> new NotFoundException("Not Exist Project"));
 
             return new SingleDataResponse<>(
                 Serializer.toData(project, ProjectData.class)
@@ -158,7 +158,8 @@ public class ProjectQueryService extends BaseService {
     public ImageData getProjectImage(Long projectId) {
         return tx.execute(true, () -> {
             Project project = projectRepository.findById(projectId)
-                    .orElseThrow(NotFoundException::new);
+                    .orElseThrow(() -> new NotFoundException("Not Exist Project"));
+
             if (project.getImgFile() == null || project.getImgFile().length == 0) {
                 throw new EmptyImageException();
             }

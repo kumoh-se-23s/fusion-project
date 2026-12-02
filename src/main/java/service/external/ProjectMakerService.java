@@ -1,10 +1,7 @@
 package service.external;
 
 import constant.ProjectState;
-import exception.DonateExistException;
-import exception.InvalidUserException;
-import exception.NotFoundException;
-import exception.OutOfRangeException;
+import exception.*;
 import lombok.RequiredArgsConstructor;
 import model.Serializer;
 import model.domain.*;
@@ -23,6 +20,7 @@ import model.dto.response.user.UserAddressResponse;
 import repository.*;
 import service.BaseService;
 
+import java.time.LocalDate;
 import java.util.*;
 
 /**
@@ -100,10 +98,10 @@ public class ProjectMakerService extends BaseService {
     public IdResponse createProject(Long makerId, CreateProjectRequest request) {
         return tx.execute(false, () -> {
             AppUser maker = userRepository.findById(makerId)
-                    .orElseThrow(NotFoundException::new);
+                    .orElseThrow(() -> new NotFoundException("Not Exist Maker"));
 
             Category category = categoryRepository.findById(request.getCategoryId())
-                    .orElseThrow(NotFoundException::new);
+                    .orElseThrow(() -> new NotFoundException("Not Exist Category"));
 
             Project project = Serializer.toDomain(request, Project.class)
                     .toBuilder()
@@ -111,9 +109,16 @@ public class ProjectMakerService extends BaseService {
                     .category(category)
                     .build();
 
-            if (project.getEndDate() == null || !project.getEndDate().isAfter(project.getStartDate())) {
+            if (project.getEndDate() == null || project.getStartDate() == null) {
+                throw new NotNullException("Date is Null");
+            }
+            if (LocalDate.now().atStartOfDay().isBefore(project.getStartDate())) {
+                throw new OutOfRangeException("startDate must be after today");
+            }
+            if (!project.getEndDate().isAfter(project.getStartDate())) {
                 throw new OutOfRangeException("endDate must be after startDate");
             }
+
 
             return new IdResponse(projectRepository.create(project).getId());
 
@@ -123,15 +128,18 @@ public class ProjectMakerService extends BaseService {
     public IdResponse editProject(Long makerId, Long projectId, EditProjectRequest request) {
         return tx.execute(false, () -> {
             Project project =  projectRepository.findById(projectId)
-                    .orElseThrow(NotFoundException::new);
+                    .orElseThrow(() -> new NotFoundException("Not Exist Project"));
 
             if (!Objects.equals(project.getMaker().getId(), makerId)) {
                 throw new InvalidUserException();
             }
 
             Map<String, Object> dtoMap = request.getProjectDataDTO().toUpdateMap();
-
             if (request.getCategoryId() != null) {
+                if (!categoryRepository.isExistById(request.getCategoryId())) {
+                    throw new NotFoundException("Not Found Category");
+                }
+
                 dtoMap.put("category", request.getCategoryId());
             }
 
@@ -141,8 +149,9 @@ public class ProjectMakerService extends BaseService {
 
 
             return new IdResponse(
-                    projectRepository.update(projectId, dtoMap).
-                        orElseThrow(NotFoundException::new).getId()
+                    projectRepository.update(projectId, dtoMap)
+                            .orElseThrow(() -> new NotFoundException("Not Exist Project"))
+                            .getId()
             );
         });
     }
@@ -160,7 +169,7 @@ public class ProjectMakerService extends BaseService {
     public DeleteResponse deleteMakerSelfProject(Long makerId, Long projectId) {
         return tx.execute(false, () -> {
             Project project =  projectRepository.findById(projectId)
-                    .orElseThrow(NotFoundException::new);
+                    .orElseThrow(() -> new NotFoundException("Not Exist Project"));
 
             if (!Objects.equals(project.getMaker().getId(), makerId)) {
                 throw new InvalidUserException();
