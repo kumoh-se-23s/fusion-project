@@ -45,9 +45,6 @@ public class AuthService extends BaseService {
     private final RedisUtil redisUtil;
 
     private final ObjectMapper objectMapper = new ObjectMapper();
-    //외부(SocialAuthService, 테스트)에서도 쿠키 이름을 참조할 수 있게 auth.properties에서 읽어 둔다
-    public static final String LOGIN_CODE_COOKIE_NAME = AuthProperties.get("LOGIN_CODE_COOKIE_NAME");
-    public static final String SIGNUP_KEY_COOKIE_NAME = AuthProperties.get("SIGNUP_KEY_COOKIE_NAME");
 
     public AuthService(JwtTokenProvider jwtTokenProvider, AccountUtil accountUtil, LocalAccountRepository localAccountRepository, UserRepository userRepository, RedisUtil redisUtil, OAuthClient oAuthClient,
                        SocialAccountRepository socialAccountRepository) {
