@@ -10,6 +10,7 @@ import com.minihttp.core.route.annotation.Query;
 import com.minihttp.packet.HttpResponse;
 import com.minihttp.packet.protocol.HttpStatus;
 import constant.SocialProvider;
+import exception.UnauthorizedException;
 import model.dto.AccountData;
 import model.dto.response.TokenResponse;
 import model.dto.response.account.AvailableResponse;
@@ -23,7 +24,6 @@ import service.external.LocalAccountService;
  * <p>TODO 남은 문제점
  * <ol>
  *   <li>[미구현] 소셜 로그인 1단계(로그인 화면 주소, buildAuthorizationUrl), 2단계(콜백, handleCallback) 엔드포인트</li>
- *   <li>[미구현] 토큰 재발급 엔드포인트 (AuthService에 메서드도 아직 없음)</li>
  *   <li>[미구현] 소셜 회원가입 엔드포인트 (SocialAuthService.socialSignUp 사용)</li>
  *   <li>[확인] 노션 명세의 소셜 로그인 경로는 /social-login/{provider} 이다. 코드와 노션 중 하나로 맞춘다.</li>
  * </ol>
@@ -94,6 +94,21 @@ public class AuthRouter extends BaseRouter {
         }
 
         return response;
+    }
+
+    /**
+     * 토큰 재발급 (POST /auth/refresh) <br>
+     * Authorization 헤더의 Bearer refresh 토큰을 검증하고 새 access / refresh 토큰 쌍을 발급한다
+     * @param authorization Authorization 헤더 (Bearer {refreshToken})
+     * @return 새 access / refresh 토큰
+     */
+    @Post("/refresh")
+    public TokenResponse refresh(@Header(value = "Authorization", required = false) String authorization) {
+        if (authorization == null || !authorization.startsWith("Bearer ")) {
+            throw new UnauthorizedException();
+        }
+        String refreshToken = authorization.substring("Bearer ".length()).trim();
+        return authService.refresh(refreshToken);
     }
 
     /**

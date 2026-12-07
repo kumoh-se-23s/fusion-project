@@ -312,6 +312,38 @@ public class AuthService extends BaseService {
         return socialLogin(Long.parseLong(userId));
     }
 
+    /**
+     * 토큰 재발급 (POST /auth/refresh) <br>
+     * refresh 토큰의 서명·만료·타입·Redis 화이트리스트를 검증한 뒤 새 access / refresh 토큰 쌍을 발급한다 <br>
+     * 새 토큰 발급 시 Redis의 access / refresh jti도 함께 갱신되어 이전 토큰은 더 이상 쓸 수 없다
+     *
+     * @param refreshToken 클라이언트가 보낸 refresh 토큰
+     * @return 새 access / refresh 토큰
+     * @throws UnauthorizedException 토큰이 없거나 형식이 잘못됨, refresh 토큰이 아님, Redis 화이트리스트에 없음 (401)
+     */
+    public TokenResponse refresh(String refreshToken) {
+        if (refreshToken == null || refreshToken.isBlank()) {
+            throw new UnauthorizedException();
+        }
+
+        if (!jwtTokenProvider.validateToken(refreshToken)) {
+            throw new UnauthorizedException();
+        }
+
+        String tokenType = jwtTokenProvider.getTokenType(refreshToken);
+        if (!"refresh".equals(tokenType)) {
+            throw new UnauthorizedException();
+        }
+
+        String jti = jwtTokenProvider.getJti(refreshToken);
+        long userId = jwtTokenProvider.getUserId(refreshToken);
+        if (!redisUtil.isRegisteredInRedis(tokenType, jti, userId)) {
+            throw new UnauthorizedException();
+        }
+
+        return issueTokenPair(userId);
+    }
+
     public void logout(long userId) {
         redisUtil.delete(RedisKey.ACCESS, userId);
         redisUtil.delete(RedisKey.REFRESH, userId);
@@ -371,19 +403,4 @@ public class AuthService extends BaseService {
 
         return new TokenResponse(accessToken, refreshToken);
     }
-
-    public TokenResponse reIssueTokenPair(long userId) {
-        String accessToken = jwtTokenProvider.createAccessToken(userId);
-        String refreshToken = jwtTokenProvider.createRefreshToken(userId);
-
-        redisUtil.delete(RedisKey.ACCESS, userId);
-        redisUtil.delete(RedisKey.REFRESH, userId);
-
-        //Redis 저장 시간 = JWT 만료 시간 (setex는 초 단위)
-        redisUtil.save(RedisKey.ACCESS, userId, jwtTokenProvider.getJti(accessToken), AuthProperties.getInt("ACCESS_TOKEN_EXPIRE_SECONDS", 0));
-        redisUtil.save(RedisKey.REFRESH, userId, jwtTokenProvider.getJti(refreshToken), AuthProperties.getInt("REFRESH_TOKEN_EXPIRE_SECONDS", 0));
-
-        return new TokenResponse(accessToken, refreshToken);
-    }
-
 }
