@@ -46,6 +46,7 @@ public class App {
                 .includeRouter(AccountRouter.class)
                 .includeRouter(AuthRouter.class)
                 .includeRouter(UserRouter.class)
+                .includeRouter(TestRouter.class)
                 // Internal Routers
                 .includeRouter(AdminCategoryRouter.class)
                 .includeRouter(AdminDenyProjectRouter.class)
