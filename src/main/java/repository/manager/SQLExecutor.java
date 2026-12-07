@@ -42,7 +42,7 @@ public final class SQLExecutor {
             SqlLogger.query(sql, values, result.size() + " rows", start);
             return result;
         } catch (SQLException e) {
-            throw new QueryErrorException("Query Fail\n" + sql, e);
+            throw translate("Query Fail\n" + sql, e);
         }
     }
 
@@ -85,11 +85,13 @@ public final class SQLExecutor {
 
     //UNIQUE 제약 위반(중복 키)은 비즈니스 예외(409)로, 나머지는 쿼리 오류로 변환
     private static RuntimeException translate(String message, SQLException e) {
-        if (e.getErrorCode() == MYSQL_DUPLICATE_ENTRY) {
-            //DB 메시지에는 중복된 실제 값이 들어있으므로 메시지에 노출하지 않고 cause로만 보관
+        int code = e.getErrorCode();
+        if (code == MYSQL_DUPLICATE_ENTRY) {
             return new AlreadyExistException(e);
         }
-        return new QueryErrorException(message, e);
+
+        String detail = message + "\n[SQL error " + code + " / " + e.getSQLState() + "] " + e.getMessage();
+        return new QueryErrorException(detail, e);
     }
 
     private static List<Object> toJdbc(List<?> params) {

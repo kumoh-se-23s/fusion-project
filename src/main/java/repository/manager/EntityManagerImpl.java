@@ -43,12 +43,28 @@ public class EntityManagerImpl implements EntityManager {
         checkNotNull(entity, metadata.getInsertColumns());
         checkPositive(entity, metadata.getInsertColumns());
 
+        if (ConnectionHolder.isBound()) {
+            for (ColumnInfo column : metadata.getColumns()) {
+                if (!column.isRelation()) continue;
+                Object related = column.getValue(entity);
+                if (related == null) continue;
+                Object relatedId = EntityMetadata.of(column.getRelationClass()).getId().getValue(related);
+                Object locked = findWithLock(column.getRelationClass(), relatedId, LockModeType.PESSIMISTIC_WRITE);
+                if (locked == null) {
+                    throw new NotFoundException(column.getRelationClass().getSimpleName() + "#" + relatedId
+                            + " referenced by " + entity.getClass().getSimpleName() + "." + column.field().getName() + " not found");
+                }
+            }
+        }
+
         List<Object> params = values(entity, metadata.getInsertColumns());
         Class<?> keyType = metadata.isAutoIncrement() ? metadata.getId().getTargetClass() : null;
         Object key = withConnection(c -> SQLExecutor.insert(c, metadata.getInsertSql(), params, keyType));
         if (key != null) {
             metadata.getId().setValue(entity, key);
         }
+
+
     }
 
     @Override

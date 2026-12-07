@@ -6,6 +6,7 @@ import exception.QueryErrorException;
 import model.domain.BaseDomain;
 import repository.manager.EntityManager;
 import repository.manager.EntityManagerImpl;
+import repository.manager.LockModeType;
 import repository.manager.query_dsl.ColumnInfo;
 import repository.manager.query_dsl.CriteriaQuery;
 import repository.manager.query_dsl.EntityMetadata;
