@@ -14,6 +14,7 @@ import model.domain.Reward;
 import model.dto.DonateData;
 import model.dto.request.donate.CreateDonateRequest;
 import model.dto.response.DataCollectionResponse;
+import model.dto.response.Donate.AdminDonateResponse;
 import model.dto.response.SingleDataResponse;
 import model.dto.response.IdResponse;
 
@@ -316,16 +317,26 @@ public class DonateService extends BaseService {
 
      // 관리자 단건 또는 전체 조회
 
-    public DataCollectionResponse<DonateData> getAdminDonates(Optional<Long> donateId) {
+    public DataCollectionResponse<AdminDonateResponse> getAdminDonates(Optional<Long> donateId) {
         return tx.execute(true, () -> {
+            List<Donate> donateList;
+
             if (donateId.isEmpty()) {
-                return getAllDonates();
+                donateList = donateRepository.findAll();
+            } else {
+                donateList = new ArrayList<>();
+                Donate donate = donateRepository.findById(donateId.get())
+                    .orElseThrow(() -> new NotFoundException("후원 내역을 찾을 수 없습니다."));
+                donateList.add(donate);
             }
 
-            Donate donate = donateRepository.findById(donateId.get())
-                    .orElseThrow(() -> new NotFoundException("후원 내역을 찾을 수 없습니다."));
 
-            return toCollection(List.of(donate));
+            List<AdminDonateResponse> dtoList = Serializer.toDataList(List.of(), AdminDonateResponse.class);
+
+            return DataCollectionResponse.<AdminDonateResponse>builder()
+                .amount((long) dtoList.size())
+                .datas(dtoList)
+                .build();
         });
     }
 

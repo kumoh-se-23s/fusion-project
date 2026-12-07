@@ -6,7 +6,7 @@ import com.minihttp.core.route.annotation.*;
 
 import model.dto.DonateData;
 import model.dto.response.DataCollectionResponse;
-
+import model.dto.response.Donate.AdminDonateResponse;
 import service.external.DonateService;
 
 import java.util.Optional;
@@ -28,9 +28,10 @@ public class AdminDonateRouter extends BaseRouter {
      */
     @Get()
     @SuppressWarnings("OptionalUsedAsFieldOrParameterType")
-    public DataCollectionResponse<DonateData> getDonates(
+    public DataCollectionResponse<AdminDonateResponse> getDonates(
             @Query("donate_id") Optional<Long> donateId) {
 
         return donateService.getAdminDonates(donateId);
     }
+
 }

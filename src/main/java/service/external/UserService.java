@@ -167,6 +167,11 @@ public class UserService extends BaseService {
                 throw new AlreadyExistException("이미 사용 중인 닉네임입니다");
             }
 
+            String phoneNum = request.getPhone();
+            if(phoneNum != null && !phoneNum.equals(user.getPhone()) && userRepository.isExistPhoneNumber(phoneNum)) {
+                throw new AlreadyExistException("이미 사용 중인 휴대폰 번호입니다.");
+            }
+
             Long updateResult = userRepository.updateUser(userId, request.toUpdateMap()).orElseThrow(NotFoundException::new);
 
             return new IdResponse(updateResult);
