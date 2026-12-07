@@ -79,12 +79,14 @@ public class ReviewQueryService extends BaseService {
         });
     }
     public ImageData getReviewImage(Long projectId) {
-        Review review = reviewRepository.findById(projectId)
-                .orElseThrow(() -> new NotFoundException("Not Exist Review"));
+        return tx.execute(true, () -> {
+            Review review = reviewRepository.findById(projectId)
+                    .orElseThrow(() -> new NotFoundException("Not Exist Review"));
 
-        if (review.getImgFile() == null || review.getImgFile().length == 0) {
-            throw new EmptyImageException();
-        }
-        return new ImageData(review.getImgFile());
+            if (review.getImgFile() == null || review.getImgFile().length == 0) {
+                throw new EmptyImageException();
+            }
+            return new ImageData(review.getImgFile());
+        });
     }
 }

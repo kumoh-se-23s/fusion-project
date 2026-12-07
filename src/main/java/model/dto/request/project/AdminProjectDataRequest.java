@@ -2,10 +2,7 @@ package model.dto.request.project;
 
 import annotation.BindDomain;
 import constant.ProjectState;
-import lombok.AllArgsConstructor;
-import lombok.Builder;
-import lombok.Getter;
-import lombok.NoArgsConstructor;
+import lombok.*;
 import model.domain.Project;
 import model.dto.request.UpdateRequest;
 
@@ -16,6 +13,7 @@ import java.time.LocalDateTime;
 @AllArgsConstructor
 @Builder
 @Getter
+@Setter
 @BindDomain(values = Project.class)
 public class AdminProjectDataRequest extends UpdateRequest {
     private LocalDateTime startDate;

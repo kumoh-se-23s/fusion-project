@@ -19,6 +19,7 @@ import model.dto.response.project.ProjectRewardResponse;
 import model.dto.response.user.UserAddressResponse;
 import repository.*;
 import service.BaseService;
+import util.ImageCompressor;
 
 import java.time.LocalDate;
 import java.util.*;
@@ -97,6 +98,11 @@ public class ProjectMakerService extends BaseService {
     //2. 프로젝트 기본 정보 등록
     public IdResponse createProject(Long makerId, CreateProjectRequest request) {
         return tx.execute(false, () -> {
+
+            if (request.getImgFile() != null && request.getImgFile().length != 0) {
+                request.setImgFile(ImageCompressor.compressJpeg(request.getImgFile()));
+            }
+
             AppUser maker = userRepository.findById(makerId)
                     .orElseThrow(() -> new NotFoundException("Not Exist Maker"));
 
@@ -132,6 +138,10 @@ public class ProjectMakerService extends BaseService {
 
             if (!Objects.equals(project.getMaker().getId(), makerId)) {
                 throw new InvalidUserException();
+            }
+
+            if (request.getProjectDataDTO().getImgFile() != null && request.getProjectDataDTO().getImgFile().length != 0) {
+                request.getProjectDataDTO().setImgFile(ImageCompressor.compressJpeg(request.getProjectDataDTO().getImgFile()));
             }
 
             Map<String, Object> dtoMap = request.getProjectDataDTO().toUpdateMap();
@@ -185,17 +195,19 @@ public class ProjectMakerService extends BaseService {
     }
 
     public DataCollectionResponse<DenyProjectData> getAllDenyProjects(Long makerId) {
-        List<Project> projectList = projectRepository.findByUserId(makerId);
+        return tx.execute(true, () -> {
+            List<Project> projectList = projectRepository.findByUserId(makerId);
 
-        List<DenyProjectData> dtoList =
-                Serializer.toDataList(
-                        denyProjectRepository.findByProject(projectList),
-                        DenyProjectData.class
-                );
+            List<DenyProjectData> dtoList =
+                    Serializer.toDataList(
+                            denyProjectRepository.findByProject(projectList),
+                            DenyProjectData.class
+                    );
 
-        return DataCollectionResponse.<DenyProjectData>builder()
-                .datas(dtoList)
-                .amount((long)dtoList.size())
-                .build();
+            return DataCollectionResponse.<DenyProjectData>builder()
+                    .datas(dtoList)
+                    .amount((long)dtoList.size())
+                    .build();
+        });
     }
 }

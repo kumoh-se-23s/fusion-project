@@ -10,6 +10,7 @@ import model.dto.response.DeleteResponse;
 import model.dto.response.IdResponse;
 import repository.*;
 import service.BaseService;
+import util.ImageCompressor;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -39,7 +40,9 @@ public class AdminReviewControlService extends BaseService {
             Reward reward = rewardRepository.findById(dto.getRewardId())
                     .orElseThrow(() -> new NotFoundException("Not Exist Reward"));
 
-
+            if (dto.getRequest().getImgFile() != null && dto.getRequest().getImgFile().length != 0) {
+                dto.getRequest().setImgFile(ImageCompressor.compressJpeg(dto.getRequest().getImgFile()));
+            }
             Review review = Serializer.toDomain(dto.getRequest(), Review.class)
                     .toBuilder()
                     .reward(reward)
@@ -60,6 +63,9 @@ public class AdminReviewControlService extends BaseService {
             Map<String, Object> dtoMap = dto.getRequest().toUpdateMap();
 
             if (dto.getRewardId() != null) {
+                if (dto.getRequest().getImgFile() != null && dto.getRequest().getImgFile().length != 0) {
+                    dto.getRequest().setImgFile(ImageCompressor.compressJpeg(dto.getRequest().getImgFile()));
+                }
                 Reward reward = rewardRepository.findById(dto.getRewardId())
                         .orElseThrow(() -> new NotFoundException("Not Exist Reward"));
 

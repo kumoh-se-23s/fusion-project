@@ -1,13 +1,11 @@
 package model.dto.request.project;
 
-import lombok.AllArgsConstructor;
-import lombok.Builder;
-import lombok.Getter;
-import lombok.NoArgsConstructor;
+import lombok.*;
 import model.dto.request.UpdateRequest;
 
 @Getter
 @Builder
+@Setter
 @NoArgsConstructor
 @AllArgsConstructor
 public class EditProjectDataRequest extends UpdateRequest {

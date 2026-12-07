@@ -171,29 +171,35 @@ public class AdminProjectQueryService extends BaseService {
     }
 
     public SingleDataResponse<ProjectData> getProject(Long projectId) {
-        Project project = projectRepository.findById(projectId)
-            .orElseThrow(() -> new NotFoundException("Not Exist Project"));
+        return tx.execute(true, () -> {
+            Project project = projectRepository.findById(projectId)
+                .orElseThrow(() -> new NotFoundException("Not Exist Project"));
 
-        return new SingleDataResponse<>(
-            Serializer.toData(project, ProjectData.class)
-        );
+            return new SingleDataResponse<>(
+                Serializer.toData(project, ProjectData.class)
+            );
+        });
     }
 
     public DataCollectionResponse<ProjectData> getAllProject(Integer limit) {
-        List<Project> projectList = projectRepository.findAll(limit);
+        return tx.execute(true, () -> {
+            List<Project> projectList = projectRepository.findAll(limit);
 
-        return DataCollectionResponse.<ProjectData>builder()
-                .datas(Serializer.toDataList(projectList, ProjectData.class))
-                .amount((long) projectList.size())
-                .build();
+            return DataCollectionResponse.<ProjectData>builder()
+                    .datas(Serializer.toDataList(projectList, ProjectData.class))
+                    .amount((long) projectList.size())
+                    .build();
+        });
     }
 
     public DataCollectionResponse<ProjectData> getPendingProject(Integer limit) {
-        List<Project> projectList = projectRepository.findByPending(limit);
+        return tx.execute(true, () -> {
+            List<Project> projectList = projectRepository.findByPending(limit);
 
-        return DataCollectionResponse.<ProjectData>builder()
-                .datas(Serializer.toDataList(projectList, ProjectData.class))
-                .amount((long) projectList.size())
-                .build();
+            return DataCollectionResponse.<ProjectData>builder()
+                    .datas(Serializer.toDataList(projectList, ProjectData.class))
+                    .amount((long) projectList.size())
+                    .build();
+        });
     }
 }

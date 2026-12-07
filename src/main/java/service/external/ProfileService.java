@@ -22,8 +22,10 @@ public class ProfileService extends BaseService {
 
 
     public IdResponse updateUser(long userId, UpdateUserRequest request) {
-        Long updateResult = userRepository.updateUser(userId, request.toUpdateMap()).orElseThrow(NotFoundException::new);
+        return tx.execute(false, () -> {
+            Long updateResult = userRepository.updateUser(userId, request.toUpdateMap()).orElseThrow(NotFoundException::new);
 
-        return new IdResponse(updateResult);
+            return new IdResponse(updateResult);
+        });
     }
 }

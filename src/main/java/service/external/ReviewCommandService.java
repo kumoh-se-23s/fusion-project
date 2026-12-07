@@ -11,6 +11,7 @@ import model.dto.response.DeleteResponse;
 import model.dto.response.IdResponse;
 import repository.*;
 import service.BaseService;
+import util.ImageCompressor;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -61,6 +62,9 @@ public class ReviewCommandService extends BaseService {
                 throw new AlreadyExistException();
             }
 
+            if (dto.getRequest().getImgFile() != null && dto.getRequest().getImgFile().length != 0) {
+                dto.getRequest().setImgFile(ImageCompressor.compressJpeg(dto.getRequest().getImgFile()));
+            }
 
             Review review = Serializer.toDomain(dto.getRequest(), Review.class)
                     .toBuilder()
@@ -91,6 +95,10 @@ public class ReviewCommandService extends BaseService {
                     throw new OutOfRangeException("Rating must be between " + MIN_RATING + " and " + MAX_RATING);
                 }
             }
+            if (request.getImgFile() != null && request.getImgFile().length != 0) {
+                request.setImgFile(ImageCompressor.compressJpeg(request.getImgFile()));
+            }
+
             Map<String, Object> dtoMap = request.toUpdateMap();
 
             return new IdResponse(

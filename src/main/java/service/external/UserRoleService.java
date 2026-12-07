@@ -14,10 +14,12 @@ public class UserRoleService extends BaseService {
     private final UserRoleRelationRepository userRoleRelationRepository;
 
     public MyRoleResponse getCurrentUserPermissions(long userId) {
-        List<UserRoleRelation> relations = userRoleRelationRepository.findByUserId(userId);
+        return tx.execute(true, () -> {
+            List<UserRoleRelation> relations = userRoleRelationRepository.findByUserId(userId);
 
-        List<Role> userRoleList = relations.stream().map(r -> r.getRole().getRole()).toList();
+            List<Role> userRoleList = relations.stream().map(r -> r.getRole().getRole()).toList();
 
-        return new MyRoleResponse(userRoleList);
+            return new MyRoleResponse(userRoleList);
+        });
     }
 }
