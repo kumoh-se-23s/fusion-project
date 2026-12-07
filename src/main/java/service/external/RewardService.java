@@ -97,6 +97,7 @@ public class RewardService extends BaseService {
             throw new InvalidRequestException("필수값이 누락됐습니다.");
         }
 
+        validateProvideDate(project, request.getProvideDate());
         request.prepareForCreate(project);
 
         Reward reward = Serializer.toDomain(
@@ -264,6 +265,7 @@ public class RewardService extends BaseService {
         }
 
         if (request.getProvideDate() != null) {
+            validateProvideDate(project, request.getProvideDate());
             updates.put("provideDate",
                     request.getProvideDate());
         }
@@ -364,6 +366,13 @@ public class RewardService extends BaseService {
     private Project findProjectForUpdate(Long projectId) {
         return rewardRepository.findProjectForRewardChange(projectId)
                 .orElseThrow(() -> new NotFoundException("프로젝트를 찾을 수 없습니다."));
+    }
+
+    private void validateProvideDate(Project project, LocalDateTime provideDate) {
+        if (provideDate.toLocalDate().isBefore(project.getStartDate().toLocalDate())) {
+            throw new LimitNumberOutException(
+                    "리워드 제공 예정일은 프로젝트 시작일보다 빠를 수 없습니다.");
+        }
     }
 
     private void changeReward(Long rewardId, Consumer<Reward> change) {
