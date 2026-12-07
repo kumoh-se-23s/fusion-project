@@ -47,6 +47,12 @@ public class UserRepository extends BaseRepositoryImpl<AppUser,Long> {
                 .build());
     }
 
+    public boolean isExistPhoneNumber(String phoneNumber) {
+        return isExist(Filter.builder()
+                .conditions(Map.of("phone", phoneNumber))
+                .build());
+    }
+
     public boolean isExistNickname(String nickname) {
         return isExist(Filter.builder()
                 .conditions(Map.of("nickname", nickname))
