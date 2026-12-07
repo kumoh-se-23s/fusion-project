@@ -89,7 +89,7 @@ public class RewardRouter extends BaseRouter {
 
     @Get("/image/{reward_id}")
     public HttpResponse getImage(@Path("reward_id") Long rewardId) {
-        return ImageResponse.JpegResponse(HttpStatus.OK, rewardService.getRewardImage(rewardId).getImageBytes());
+        return ImageResponse.WebpResponse(HttpStatus.OK, rewardService.getRewardImage(rewardId).getImageBytes());
     }
 
      // 리워드 수정

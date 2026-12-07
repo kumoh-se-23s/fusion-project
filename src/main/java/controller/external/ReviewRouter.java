@@ -65,7 +65,7 @@ public class ReviewRouter extends BaseRouter {
     }
     @Get("/image/{review_id}")
     public HttpResponse getImage(@Path("review_id") Long reviewId) {
-        return ImageResponse.JpegResponse(HttpStatus.OK, reviewQueryService.getReviewImage(reviewId).getImageBytes());
+        return ImageResponse.WebpResponse(HttpStatus.OK, reviewQueryService.getReviewImage(reviewId).getImageBytes());
     }
     @Patch("/{review_id}")
     public IdResponse updateReview(
