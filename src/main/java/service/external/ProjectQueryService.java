@@ -1,5 +1,6 @@
 package service.external;
 
+import constant.AdminProjectSearchType;
 import constant.ProjectSearchType;
 import constant.ProjectState;
 import constant.Role;
@@ -17,7 +18,11 @@ import model.dto.response.SingleDataResponse;
 import repository.*;
 import service.BaseService;
 
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.*;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * 일반유저가 프로젝트룰 조회하는 서비스 클래스
@@ -70,6 +75,9 @@ public class ProjectQueryService extends BaseService {
             Integer limit,
             String searchType) {
         return tx.execute(true, () -> {
+
+            Integer limitValue = limit;
+
             ProjectSearchType projectSearchType = ProjectSearchType.fromString(searchType);
             List<ProjectState> projectStateList = ProjectState.fromStringList(stateList);
 
@@ -110,14 +118,22 @@ public class ProjectQueryService extends BaseService {
                 }
             }
 
+            if (projectSearchType == ProjectSearchType.ASC_END_DATE) {
+                limitValue = null;
+            }
+
             List<Project> projectList = projectRepository.findByFilter(
                 title,
                 makers,
                 categorys,
                 projectStateList,
-                limit,
+                limitValue,
                 Sort.by(order)
             );
+
+            if (projectSearchType == ProjectSearchType.ASC_END_DATE) {
+                projectList = sortByEndDate(projectList, limit);
+            }
 
             return DataCollectionResponse.<ProjectData>builder()
                     .datas(Serializer.toDataList(projectList, ProjectData.class))
@@ -171,6 +187,19 @@ public class ProjectQueryService extends BaseService {
             }
             return new ImageData(project.getImgFile());
         });
+    }
+
+    private List<Project> sortByEndDate(List<Project> projectList, Integer limit) {
+        LocalDateTime now = LocalDateTime.now();
+
+        Stream<Project> stream = projectList.stream()
+                                            .filter(p -> p.getEndDate() != null && p.getEndDate().isAfter(now));
+
+        if (limit != null && limit > 0) {
+            stream = stream.limit(limit);
+        }
+
+        return stream.toList();
     }
 
 }
