@@ -97,7 +97,7 @@ public class ProjectRouter extends BaseRouter {
     }
     @Get("/image/{project_id}")
     public ImageResponse getImage(@Path("project_id") Long projectId) {
-        return ImageResponse.PngResponse(HttpStatus.OK, projectQueryService.getProjectImage(projectId).getImageBytes());
+        return ImageResponse.JpegResponse(HttpStatus.OK, projectQueryService.getProjectImage(projectId).getImageBytes());
     }
     @Patch("/{project_id}")
     public IdResponse updateProject(@Depends(CurrentUser.class) Long userId, @Path("project_id") long projectId, EditProjectRequest dto) {
