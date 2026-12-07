@@ -11,6 +11,7 @@ import model.dto.response.DeleteResponse;
 import model.dto.response.IdResponse;
 import repository.*;
 import service.BaseService;
+import util.ImageCompressor;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -74,6 +75,10 @@ public class AdminProjectControlService extends BaseService {
             Category category = categoryRepository.findById(request.getCategoryId())
                     .orElseThrow(() -> new NotFoundException("Not Exist Category"));
 
+            if (request.getRequest().getImgFile() != null && request.getRequest().getImgFile().length != 0) {
+                request.getRequest().setImgFile(ImageCompressor.compressJpeg(request.getRequest().getImgFile()));
+            }
+
             Project project = Serializer.toDomain(request.getRequest(), Project.class)
                     .toBuilder()
                     .maker(maker)
@@ -100,7 +105,12 @@ public class AdminProjectControlService extends BaseService {
             Map<String, Object> dtoMap = new HashMap<>();
 
             if (request.getRequest() != null) {
+                if (request.getRequest().getImgFile() != null && request.getRequest().getImgFile().length != 0) {
+                    request.getRequest().setImgFile(ImageCompressor.compressJpeg(request.getRequest().getImgFile()));
+                }
+
                 dtoMap.putAll(request.getRequest().toUpdateMap());
+
             }
 
             if (request.getCategoryId() != null) {

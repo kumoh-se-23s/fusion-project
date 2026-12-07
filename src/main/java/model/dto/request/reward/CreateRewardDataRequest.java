@@ -2,12 +2,7 @@ package model.dto.request.reward;
 
 import annotation.BindDomain;
 import annotation.DataField;
-
-import lombok.AllArgsConstructor;
-import lombok.Builder;
-import lombok.Getter;
-import lombok.NoArgsConstructor;
-
+import lombok.*;
 import model.domain.Category;
 import model.domain.Project;
 import model.domain.Reward;
@@ -19,6 +14,7 @@ import java.time.LocalDateTime;
 
 @Builder
 @Getter
+@Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @BindDomain(values = {Reward.class})

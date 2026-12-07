@@ -21,6 +21,7 @@ import repository.DonateRepository;
 import repository.ProjectRepository;
 import repository.RewardRepository;
 import service.BaseService;
+import util.ImageCompressor;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -53,6 +54,10 @@ public class RewardService extends BaseService {
 
         if (loginUserId == null || request == null) {
             throw new InvalidRequestException("필수값이 누락됐습니다.");
+        }
+
+        if (request.getRewardImg() != null && request.getRewardImg().length != 0) {
+            request.setRewardImg(ImageCompressor.compressJpeg(request.getRewardImg()));
         }
 
         if (request.getProjectFk() == null) {
@@ -119,21 +124,22 @@ public class RewardService extends BaseService {
      */
     public SingleDataResponse<RewardData> getRewardById(
             Long rewardId) {
+        return tx.execute(true, () -> {
+            if (rewardId == null) {
+                throw new LimitNumberOutException(
+                        "리워드 ID가 없습니다.");
+            }
 
-        if (rewardId == null) {
-            throw new LimitNumberOutException(
-                    "리워드 ID가 없습니다.");
-        }
+            Reward reward = rewardRepository
+                    .findById(rewardId)
+                    .orElseThrow(() -> new NotFoundException(
+                            "리워드를 찾을 수 없습니다."));
 
-        Reward reward = rewardRepository
-                .findById(rewardId)
-                .orElseThrow(() -> new NotFoundException(
-                        "리워드를 찾을 수 없습니다."));
+            RewardData dto = Serializer.toData(
+                    reward, RewardData.class);
 
-        RewardData dto = Serializer.toData(
-                reward, RewardData.class);
-
-        return new SingleDataResponse<>(dto);
+            return new SingleDataResponse<>(dto);
+        });
     }
 
     /**
@@ -141,16 +147,17 @@ public class RewardService extends BaseService {
      */
     public DataCollectionResponse<RewardData> findRewardByProject(
             Long projectId) {
+        return tx.execute(true, () -> {
+            if (projectId == null) {
+                throw new LimitNumberOutException(
+                        "프로젝트 ID가 없습니다.");
+            }
 
-        if (projectId == null) {
-            throw new LimitNumberOutException(
-                    "프로젝트 ID가 없습니다.");
-        }
+            List<Reward> rewards =
+                    rewardRepository.findByProjectId(projectId);
 
-        List<Reward> rewards =
-                rewardRepository.findByProjectId(projectId);
-
-        return toCollection(rewards);
+            return toCollection(rewards);
+        });
     }
 
     /**
@@ -159,24 +166,25 @@ public class RewardService extends BaseService {
     public DataCollectionResponse<RewardData> getRewardByDonate(
             Long loginUserId,
             Long userId) {
-
-        if (loginUserId == null
-                || !loginUserId.equals(userId)) {
-            throw new InvalidRequestException("필수값이 누락됐습니다.");
-        }
-
-        List<Donate> donates =
-                donateRepository.findByUserId(userId);
-
-        List<Reward> rewards = new ArrayList<>();
-
-        for (Donate donate : donates) {
-            if (donate.getReward() != null) {
-                rewards.add(donate.getReward());
+        return tx.execute(true, () -> {
+            if (loginUserId == null
+                    || !loginUserId.equals(userId)) {
+                throw new InvalidRequestException("필수값이 누락됐습니다.");
             }
-        }
 
-        return toCollection(rewards);
+            List<Donate> donates =
+                    donateRepository.findByUserId(userId);
+
+            List<Reward> rewards = new ArrayList<>();
+
+            for (Donate donate : donates) {
+                if (donate.getReward() != null) {
+                    rewards.add(donate.getReward());
+                }
+            }
+
+            return toCollection(rewards);
+        });
     }
 
     /**
@@ -184,28 +192,29 @@ public class RewardService extends BaseService {
      */
     public DataCollectionResponse<RewardData> getRewardFindByMaker(
             Long makerId) {
-
-        if (makerId == null) {
-            throw new LimitNumberOutException(
-                    "메이커 ID가 없습니다.");
-        }
-
-        List<Project> projects =
-                projectRepository.findByUserId(makerId);
-
-        List<Reward> rewards = new ArrayList<>();
-
-        for (Project project : projects) {
-            List<Reward> projectRewards =
-                    rewardRepository.findByProjectId(
-                            project.getId());
-
-            if (projectRewards != null) {
-                rewards.addAll(projectRewards);
+        return tx.execute(true, () -> {
+            if (makerId == null) {
+                throw new LimitNumberOutException(
+                        "메이커 ID가 없습니다.");
             }
-        }
 
-        return toCollection(rewards);
+            List<Project> projects =
+                    projectRepository.findByUserId(makerId);
+
+            List<Reward> rewards = new ArrayList<>();
+
+            for (Project project : projects) {
+                List<Reward> projectRewards =
+                        rewardRepository.findByProjectId(
+                                project.getId());
+
+                if (projectRewards != null) {
+                    rewards.addAll(projectRewards);
+                }
+            }
+
+            return toCollection(rewards);
+        });
     }
 
     /**
@@ -215,7 +224,6 @@ public class RewardService extends BaseService {
             Long loginUserId,
             Long rewardId,
             CreateRewardDataRequest request) {
-
         if (loginUserId == null
                 || rewardId == null
                 || request == null) {
@@ -253,9 +261,9 @@ public class RewardService extends BaseService {
                     request.getRewardName());
         }
 
-        if (request.getRewardImg() != null) {
+        if (request.getRewardImg() != null && request.getRewardImg().length != 0) {
             updates.put("imgFile",
-                    request.getRewardImg());
+                    ImageCompressor.compressJpeg(request.getRewardImg()));
         }
 
         if (request.getRewardText() != null) {
@@ -396,11 +404,12 @@ public class RewardService extends BaseService {
      * 관리자 전체 리워드 조회
      */
     public DataCollectionResponse<RewardData> getAllRewards() {
+        return tx.execute(true, () -> {
+            List<Reward> rewards =
+                    rewardRepository.findAll();
 
-        List<Reward> rewards =
-                rewardRepository.findAll();
-
-        return toCollection(rewards);
+            return toCollection(rewards);
+        });
     }
 
     /**
@@ -420,11 +429,13 @@ public class RewardService extends BaseService {
     }
 
     public ImageData getRewardImage(Long rewardId) {
-        Reward reward = rewardRepository.findById(rewardId)
-                .orElseThrow(NotFoundException::new);
-        if (reward.getImgFile() == null || reward.getImgFile().length == 0) {
-            throw new EmptyImageException();
-        }
-        return new ImageData(reward.getImgFile());
+        return tx.execute(true, () -> {
+            Reward reward = rewardRepository.findById(rewardId)
+                    .orElseThrow(NotFoundException::new);
+            if (reward.getImgFile() == null || reward.getImgFile().length == 0) {
+                throw new EmptyImageException();
+            }
+            return new ImageData(reward.getImgFile());
+        });
     }
 }

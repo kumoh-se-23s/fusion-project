@@ -15,17 +15,21 @@ public class AdminDonateService extends BaseService {
     private final DonateRepository donateRepository;
 
     public List<DonateData> getAllDonate(){
-        List<Donate> donateList = donateRepository.findAllDonates();
-        return Serializer.toDataList(
-            donateList,
-            DonateData.class
-        );//수정:response반환으로 수정
+        return tx.execute(true, () -> {
+            List<Donate> donateList = donateRepository.findAllDonates();
+            return Serializer.toDataList(
+                donateList,
+                DonateData.class
+            );//수정:response반환으로 수정
+        });
     }
     //내부  관리자 삭제
     public void deleteDonation(Long donateId){
-        Donate donate = donateRepository.findById(donateId)
-                .orElseThrow(NotFoundException::new);
-        donateRepository.delete(donateId);
+        tx.run(() -> {
+            Donate donate = donateRepository.findById(donateId)
+                    .orElseThrow(NotFoundException::new);
+            donateRepository.delete(donateId);
+        });
     }
 
 
