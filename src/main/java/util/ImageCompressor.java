@@ -1,5 +1,6 @@
 package util;
 
+import constant.ImageMaxValue;
 import exception.InvalidImageOptionException;
 import exception.UnsupportedImageException;
 import lombok.extern.slf4j.Slf4j;
@@ -24,10 +25,10 @@ import java.util.Iterator;
 @Slf4j
 public class ImageCompressor {
 
-    private static final int DEFAULT_MAX_SIZE = 1280;
-    private static final float DEFAULT_QUALITY = 0.7f;
-    private static final int MAX_BYTES = 100 * 1024 * 1024;
-    private static final long MAX_PIXELS = 500_000_000L;
+    private static final int DEFAULT_MAX_SIZE = ImageMaxValue.JPEG_MAX_VALUE.getMaxSize();
+    private static final float DEFAULT_QUALITY = ImageMaxValue.JPEG_MAX_VALUE.getMaxQuality();
+    private static final int MAX_BYTES = ImageMaxValue.JPEG_MAX_VALUE.getMaxBytes();
+    private static final long MAX_PIXELS = ImageMaxValue.JPEG_MAX_VALUE.getMaxPixels();
 
     public static byte[] compressJpeg(byte[] imageBytes) {
         return compressJpeg(imageBytes, DEFAULT_QUALITY, DEFAULT_MAX_SIZE);
@@ -42,7 +43,6 @@ public class ImageCompressor {
     }
 
     public static byte[] compressJpeg(byte[] imageBytes, float quality, int maxSize) {
-        // 개발자가 잘못 넘긴 값 → StructureException 계열
         if (quality < 0f || quality > 1f) {
             throw new InvalidImageOptionException("quality must be between 0.0 and 1.0: " + quality);
         }
@@ -54,7 +54,6 @@ public class ImageCompressor {
             return imageBytes;
         }
 
-        // 여기서부터는 유저가 올린 이미지 문제 → UnsupportedImageException
         if (imageBytes.length > MAX_BYTES) {
             throw new UnsupportedImageException("Image is too large (max 100MB)");
         }
@@ -74,7 +73,6 @@ public class ImageCompressor {
         }
     }
 
-    /** 디코딩 단계에서 서브샘플링해 큰 이미지도 적은 메모리로 읽는다. */
     private static BufferedImage readDownscaled(byte[] imageBytes, int maxSize) throws IOException {
         try (ImageInputStream iis = ImageIO.createImageInputStream(new ByteArrayInputStream(imageBytes))) {
             if (iis == null) {
@@ -111,7 +109,6 @@ public class ImageCompressor {
     private static byte[] encodeJpeg(BufferedImage image, float quality) throws IOException {
         Iterator<ImageWriter> writers = ImageIO.getImageWritersByFormatName("jpeg");
         if (!writers.hasNext()) {
-            // 사용자 잘못이 아니라 실행 환경 문제
             throw new InvalidImageOptionException("No JPEG writer available in this JVM");
         }
         ImageWriter writer = writers.next();
@@ -129,8 +126,7 @@ public class ImageCompressor {
             writer.dispose();
         }
     }
-
-    /** 비율 유지 축소 + 투명 PNG를 JPEG용 RGB로 변환(흰 배경) */
+    
     private static BufferedImage resizeAndFlatten(BufferedImage src, int maxSize) {
         int w = src.getWidth();
         int h = src.getHeight();
