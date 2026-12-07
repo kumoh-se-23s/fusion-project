@@ -2,6 +2,7 @@ package controller.external;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import config.AuthProperties;
 import constant.Role;
 import constant.SocialProvider;
 import exception.AlreadyExistException;
@@ -720,7 +721,7 @@ class UserRouterTest extends ApiTest {
 
         /** 콜백이 key와 함께 심는 쿠키를 Cookie 요청 헤더 값으로 만든다. */
         private String signupKeyCookie(String key) {
-            return AuthService.SIGNUP_KEY_COOKIE_NAME + "=" + key;
+            return AuthProperties.get("SIGNUP_KEY_COOKIE_NAME") + "=" + key;
         }
 
         //닉네임, 전화번호는 유니크라 테스트마다 다르게 만든다

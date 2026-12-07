@@ -1,5 +1,6 @@
 package controller.external;
 
+import config.AuthProperties;
 import exception.AccountException;
 import exception.PasswordMisMatchException;
 import exception.UnauthorizedException;
@@ -57,7 +58,7 @@ class AuthRouterTest extends ApiTest {
 
     /** 소셜 로그인 콜백이 code와 함께 심는 쿠키를 Cookie 요청 헤더 값으로 만든다. */
     private static String loginCodeCookie(String code) {
-        return AuthService.LOGIN_CODE_COOKIE_NAME + "=" + code;
+        return AuthProperties.get("LOGIN_CODE_COOKIE_NAME") + "=" + code;
     }
 
     private void assertIssuedFor(long userId, String accessToken, String refreshToken) {

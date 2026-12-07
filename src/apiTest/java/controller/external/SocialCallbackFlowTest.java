@@ -1,5 +1,6 @@
 package controller.external;
 
+import config.AuthProperties;
 import constant.Role;
 import constant.SocialProvider;
 import fixture.AccountFixtures;
@@ -131,10 +132,10 @@ class SocialCallbackFlowTest extends ApiTest {
             String location = location(callback);
             assertTrue(location.startsWith(TestServer.FRONT_URL + "?code="), location);
             String code = queryOf(location, "code");
-            assertEquals(code, setCookieValue(callback, AuthService.LOGIN_CODE_COOKIE_NAME), "code 쿠키가 주소의 code와 다르다");
+            assertEquals(code, setCookieValue(callback, AuthProperties.get("LOGIN_CODE_COOKIE_NAME")), "code 쿠키가 주소의 code와 다르다");
 
             ApiResponse tokens = client.post("/auth/social-login").query("code", code)
-                    .header("Cookie", AuthService.LOGIN_CODE_COOKIE_NAME + "=" + code)
+                    .header("Cookie", AuthProperties.get("LOGIN_CODE_COOKIE_NAME") + "=" + code)
                     .send().assertStatus(200);
             assertEquals(user.getId().longValue(), bean(JwtTokenProvider.class).getUserId(tokens.json("/accessToken").asText()));
         }
@@ -169,12 +170,12 @@ class SocialCallbackFlowTest extends ApiTest {
             String location = location(callback);
             assertTrue(location.startsWith(TestServer.FRONT_SIGNUP_URL + "?key="), location);
             String key = queryOf(location, "key");
-            assertEquals(key, setCookieValue(callback, AuthService.SIGNUP_KEY_COOKIE_NAME), "key 쿠키가 주소의 key와 다르다");
+            assertEquals(key, setCookieValue(callback, AuthProperties.get("SIGNUP_KEY_COOKIE_NAME")), "key 쿠키가 주소의 key와 다르다");
 
             String nickname = unique("flow");
             ApiResponse tokens = client.post("/user/social-register").query("key", key)
                     .json(Map.of("nickname", nickname, "phone", unique("010")))
-                    .header("Cookie", AuthService.SIGNUP_KEY_COOKIE_NAME + "=" + key)
+                    .header("Cookie", AuthProperties.get("SIGNUP_KEY_COOKIE_NAME") + "=" + key)
                     .send().assertStatus(200);
 
             ApiResponse me = client.get("/user/me").bearer(tokens.json("/accessToken").asText()).send().assertStatus(200);
@@ -197,7 +198,7 @@ class SocialCallbackFlowTest extends ApiTest {
 
             assertTrue(location(callback).startsWith(TestServer.FRONT_URL + "?error="), location(callback));
             assertEquals("ALREADY_EXISTS", queryOf(location(callback), "error"));
-            assertNull(setCookieValue(callback, AuthService.LOGIN_CODE_COOKIE_NAME));
+            assertNull(setCookieValue(callback, AuthProperties.get("LOGIN_CODE_COOKIE_NAME")));
         }
 
         @Test
