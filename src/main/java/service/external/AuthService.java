@@ -45,16 +45,9 @@ public class AuthService extends BaseService {
     private final RedisUtil redisUtil;
 
     private final ObjectMapper objectMapper = new ObjectMapper();
-
-    //로그인 state를 브라우저에 심는 쿠키. 콜백 경로에서만 보내지도록 Path를 좁힌다
-    private static final String STATE_COOKIE_NAME = "oauth_state";
-    private static final String STATE_COOKIE_PATH = "/auth/callback";
-
-    //콜백이 프론트 주소에 붙인 로그인 code / 회원가입 key를 같은 값으로 심는 쿠키. 그 값을 쓰는 API 경로에서만 보낸다
-    public static final String LOGIN_CODE_COOKIE_NAME = "social_login_code";
-    private static final String LOGIN_CODE_COOKIE_PATH = "/auth/social-login";
-    public static final String SIGNUP_KEY_COOKIE_NAME = "social_signup_key";
-    private static final String SIGNUP_KEY_COOKIE_PATH = "/user/social-register";
+    //외부(SocialAuthService, 테스트)에서도 쿠키 이름을 참조할 수 있게 auth.properties에서 읽어 둔다
+    public static final String LOGIN_CODE_COOKIE_NAME = AuthProperties.get("LOGIN_CODE_COOKIE_NAME");
+    public static final String SIGNUP_KEY_COOKIE_NAME = AuthProperties.get("SIGNUP_KEY_COOKIE_NAME");
 
     public AuthService(JwtTokenProvider jwtTokenProvider, AccountUtil accountUtil, LocalAccountRepository localAccountRepository, UserRepository userRepository, RedisUtil redisUtil, OAuthClient oAuthClient,
                        SocialAccountRepository socialAccountRepository) {
@@ -116,12 +109,22 @@ public class AuthService extends BaseService {
      * redirect-uri가 https면 Secure도 붙인다
      */
     public String stateCookie(SocialProvider socialProvider, String state) {
-        return CookieUtil.build(STATE_COOKIE_NAME, state, STATE_COOKIE_PATH, OAuthClient.STATE_EXPIRE_SECONDS, isSecure(socialProvider));
+        return CookieUtil.build(
+                AuthProperties.get("STATE_COOKIE_NAME"),
+                state,
+                AuthProperties.get("STATE_COOKIE_PATH"),
+                OAuthClient.STATE_EXPIRE_SECONDS,
+                isSecure(socialProvider));
     }
 
     //콜백이 끝나면 state 쿠키를 지운다 (Max-Age=0)
     public String expiredStateCookie(SocialProvider socialProvider) {
-        return CookieUtil.build(STATE_COOKIE_NAME, "", STATE_COOKIE_PATH, 0, isSecure(socialProvider));
+        return CookieUtil.build(
+                AuthProperties.get("STATE_COOKIE_NAME"),
+                "",
+                AuthProperties.get("STATE_COOKIE_PATH"),
+                0,
+                isSecure(socialProvider));
     }
 
     //redirect-uri가 https면 쿠키에 Secure를 붙인다 (로컬 http 개발 환경에서는 붙이지 않는다)
@@ -177,7 +180,7 @@ public class AuthService extends BaseService {
         //로그인: build-url에서 심은 쿠키의 state와 같아야 한다
         //(다른 사람이 자기 소셜 계정으로 받은 콜백 주소를 보내 와도, 내 브라우저에는 그 state 쿠키가 없으므로 막힌다)
         //연동은 시작이 XHR이라 쿠키 대신 확인 단계(POST /account/social/link)에서 막는다
-        if (!isLink && !CookieUtil.matches(cookieHeader, STATE_COOKIE_NAME, state)) {
+        if (!isLink && !CookieUtil.matches(cookieHeader, AuthProperties.get("STATE_COOKIE_NAME"), state)) {
             return CallbackResult.redirect(errorRedirectUrl(failureUrl, "INVALID_STATE", "로그인을 시작한 브라우저에서 다시 시도해 주세요"));
         }
 
@@ -259,7 +262,12 @@ public class AuthService extends BaseService {
             redisUtil.save(RedisKey.SOCIAL_LOGIN, key, linkedAccount.get().getAppUser().getId(), SOCIAL_KEY_EXPIRE_SECONDS);
 
             return new CallbackResult(appendQuery(AuthProperties.get("front-url"), "code=" + key),
-                    CookieUtil.build(LOGIN_CODE_COOKIE_NAME, key, LOGIN_CODE_COOKIE_PATH, SOCIAL_KEY_EXPIRE_SECONDS, isSecure(socialProvider)));
+                    CookieUtil.build(
+                            AuthProperties.get("LOGIN_CODE_COOKIE_NAME"),
+                            key,
+                            AuthProperties.get("LOGIN_CODE_COOKIE_PATH"),
+                            SOCIAL_KEY_EXPIRE_SECONDS,
+                            isSecure(socialProvider)));
         }
 
         //연동되지 않은 소셜 계정인데 같은 이메일의 유저가 있으면 자동으로 로그인시키지 않는다
@@ -284,7 +292,12 @@ public class AuthService extends BaseService {
         }
 
         return new CallbackResult(appendQuery(AuthProperties.get("front-signup-url"), "key=" + key),
-                CookieUtil.build(SIGNUP_KEY_COOKIE_NAME, key, SIGNUP_KEY_COOKIE_PATH, SOCIAL_KEY_EXPIRE_SECONDS, isSecure(socialProvider)));
+                CookieUtil.build(
+                        AuthProperties.get("SIGNUP_KEY_COOKIE_NAME"),
+                        key,
+                        AuthProperties.get("SIGNUP_KEY_COOKIE_PATH"),
+                        SOCIAL_KEY_EXPIRE_SECONDS,
+                        isSecure(socialProvider)));
     }
 
     //소셜 로그인 토큰 발급. 로컬 로그인과 같은 issueTokenPair를 써야 Redis 화이트리스트에 저장된다 <br>
@@ -303,7 +316,7 @@ public class AuthService extends BaseService {
      */
     public TokenResponse exchangeLoginCode(String code, String cookieHeader) {
         //쿠키가 맞지 않으면 code를 지우지 않고 거절한다 (진짜 주인의 브라우저는 그대로 쓸 수 있다)
-        if (!CookieUtil.matches(cookieHeader, LOGIN_CODE_COOKIE_NAME, code)) {
+        if (!CookieUtil.matches(cookieHeader, AuthProperties.get("LOGIN_CODE_COOKIE_NAME"), code)) {
             throw new UnauthorizedException();
         }
 
