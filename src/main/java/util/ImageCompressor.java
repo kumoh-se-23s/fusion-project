@@ -1,7 +1,7 @@
 package util;
 
 import exception.InvalidImageOptionException;
-import exception.UnsupportedImageTypeException;
+import exception.UnsupportedImageException;
 import lombok.extern.slf4j.Slf4j;
 
 import javax.imageio.IIOImage;
@@ -54,23 +54,23 @@ public class ImageCompressor {
             return imageBytes;
         }
 
-        // 여기서부터는 유저가 올린 이미지 문제 → UnsupportedImageTypeException
+        // 여기서부터는 유저가 올린 이미지 문제 → UnsupportedImageException
         if (imageBytes.length > MAX_BYTES) {
-            throw new UnsupportedImageTypeException("Image is too large (max 100MB)");
+            throw new UnsupportedImageException("Image is too large (max 100MB)");
         }
 
         try {
             BufferedImage original = readDownscaled(imageBytes, maxSize);
             BufferedImage resized = resizeAndFlatten(original, maxSize);
             return encodeJpeg(resized, quality);
-        } catch (UnsupportedImageTypeException | InvalidImageOptionException e) {
+        } catch (UnsupportedImageException | InvalidImageOptionException e) {
             throw e; // 우리가 분류해서 던진 예외는 그대로 전달
         } catch (IOException | RuntimeException e) {
             log.warn("Image processing failed", e);
-            throw new UnsupportedImageTypeException("Failed to process image");
+            throw new UnsupportedImageException("Failed to process image");
         } catch (OutOfMemoryError e) {
             log.error("Out of memory while processing image", e);
-            throw new UnsupportedImageTypeException("Image is too large to process");
+            throw new UnsupportedImageException("Image is too large to process");
         }
     }
 
@@ -78,11 +78,11 @@ public class ImageCompressor {
     private static BufferedImage readDownscaled(byte[] imageBytes, int maxSize) throws IOException {
         try (ImageInputStream iis = ImageIO.createImageInputStream(new ByteArrayInputStream(imageBytes))) {
             if (iis == null) {
-                throw new UnsupportedImageTypeException("Unsupported or corrupted image");
+                throw new UnsupportedImageException("Unsupported or corrupted image");
             }
             Iterator<ImageReader> readers = ImageIO.getImageReaders(iis);
             if (!readers.hasNext()) {
-                throw new UnsupportedImageTypeException("Unsupported or corrupted image");
+                throw new UnsupportedImageException("Unsupported or corrupted image");
             }
             ImageReader reader = readers.next();
             try {
@@ -90,7 +90,7 @@ public class ImageCompressor {
                 int w = reader.getWidth(0);
                 int h = reader.getHeight(0);
                 if (w <= 0 || h <= 0 || (long) w * h > MAX_PIXELS) {
-                    throw new UnsupportedImageTypeException("Image dimensions too large");
+                    throw new UnsupportedImageException("Image dimensions too large");
                 }
 
                 int step = (int) Math.max(1L, Math.max(w, h) / ((long) maxSize * 2));
@@ -99,7 +99,7 @@ public class ImageCompressor {
 
                 BufferedImage image = reader.read(0, param);
                 if (image == null) {
-                    throw new UnsupportedImageTypeException("Unsupported or corrupted image");
+                    throw new UnsupportedImageException("Unsupported or corrupted image");
                 }
                 return image;
             } finally {
