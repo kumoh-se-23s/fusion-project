@@ -6,6 +6,7 @@ import exception.InvalidRequestException;
 import exception.LimitNumberOutException;
 import exception.NotFoundException;
 import fixture.DonateFixtures;
+import fixture.ProjectFixtures;
 import model.domain.AppUser;
 import model.domain.Project;
 import model.domain.Reward;
@@ -208,6 +209,29 @@ class RewardRouterTest extends ApiTest {
                 body.put("provideDate", "내일");
 
                 client.post("/reward/projectid").bearer(login(maker)).json(body).send().assertStatus(422);
+            }
+
+            @Test
+            @DisplayName("프로젝트 시작일 전 제공 예정일은 400이고 시작일 당일은 허용된다")
+            void validatesProvideDateAgainstProjectStartDate() {
+                AppUser maker = createUser();
+                LocalDateTime startDay = PROVIDE_DATE.plusDays(10);
+                Project project = ProjectFixtures.project(Project.builder()
+                        .maker(maker)
+                        .title(unique("project"))
+                        .startDate(startDay.plusHours(12))
+                        .endDate(startDay.plusDays(20)));
+                String token = login(maker);
+                Map<String, Object> body = rewardBody(project.getId(), unique("reward"));
+                body.put("provideDate", startDay.minusDays(1).toString());
+
+                client.post("/reward/projectid").bearer(token).json(body).send().assertStatus(400);
+                assertTrue(bean(RewardRepository.class).findByProjectId(project.getId()).isEmpty());
+
+                body.put("provideDate", startDay.toString());
+                long rewardId = client.post("/reward/projectid").bearer(token).json(body)
+                        .send().assertStatus(200).json("/id").asLong();
+                assertEquals(startDay, reloadReward(rewardId).getProvideDate());
             }
 
             @Test
@@ -654,6 +678,31 @@ class RewardRouterTest extends ApiTest {
                 assertEquals(0, new BigDecimal("20000").compareTo(saved.getRewardPerAmount()));
                 assertEquals(reward.getText(), saved.getText(), "보내지 않은 값은 그대로");
                 assertEquals(DonateFixtures.MAX_QUANTITY, saved.getMaxQuantity());
+            }
+
+            @Test
+            @DisplayName("프로젝트 시작일 전 제공 예정일로 수정하면 400이고 기존 날짜가 유지된다")
+            void validatesProvideDateAgainstProjectStartDate() {
+                AppUser maker = createUser();
+                LocalDateTime startDay = PROVIDE_DATE.plusDays(10);
+                Project project = ProjectFixtures.project(Project.builder()
+                        .maker(maker)
+                        .title(unique("project"))
+                        .startDate(startDay.plusHours(12))
+                        .endDate(startDay.plusDays(20)));
+                Reward reward = DonateFixtures.reward(project);
+                LocalDateTime originalDate = reloadReward(reward.getId()).getProvideDate();
+                String token = login(maker);
+
+                client.patch("/reward/" + reward.getId()).bearer(token)
+                        .json(Map.of("provideDate", startDay.minusDays(1).toString()))
+                        .send().assertStatus(400);
+                assertEquals(originalDate, reloadReward(reward.getId()).getProvideDate());
+
+                client.patch("/reward/" + reward.getId()).bearer(token)
+                        .json(Map.of("provideDate", startDay.toString()))
+                        .send().assertStatus(200);
+                assertEquals(startDay, reloadReward(reward.getId()).getProvideDate());
             }
 
             @Test
