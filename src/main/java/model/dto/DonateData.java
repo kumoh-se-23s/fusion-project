@@ -1,7 +1,7 @@
 package model.dto;
 
 import annotation.BindDomain;
-
+import annotation.DataField;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -19,10 +19,11 @@ public class DonateData extends BaseData {
 
     private Long id;
 
-    private AppUser user;
+    @DataField(name = "user.id")
+    private Long userId;
 
-    private Reward reward;
-
+    @DataField(name = "reward.id")
+    private Long rewardId;
     private BigDecimal amount;//후원하는 양
 
     private Long quantity;
