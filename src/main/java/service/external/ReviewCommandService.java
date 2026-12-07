@@ -63,7 +63,7 @@ public class ReviewCommandService extends BaseService {
             }
 
             if (dto.getRequest().getImgFile() != null && dto.getRequest().getImgFile().length != 0) {
-                dto.getRequest().setImgFile(ImageCompressor.compressJpeg(dto.getRequest().getImgFile()));
+                dto.getRequest().setImgFile(ImageCompressor.compressImage(dto.getRequest().getImgFile()));
             }
 
             Review review = Serializer.toDomain(dto.getRequest(), Review.class)
@@ -96,7 +96,7 @@ public class ReviewCommandService extends BaseService {
                 }
             }
             if (request.getImgFile() != null && request.getImgFile().length != 0) {
-                request.setImgFile(ImageCompressor.compressJpeg(request.getImgFile()));
+                request.setImgFile(ImageCompressor.compressImage(request.getImgFile()));
             }
 
             Map<String, Object> dtoMap = request.toUpdateMap();

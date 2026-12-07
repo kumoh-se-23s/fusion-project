@@ -14,7 +14,6 @@ import service.BaseService;
 import util.ImageCompressor;
 
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -76,7 +75,7 @@ public class AdminProjectControlService extends BaseService {
                     .orElseThrow(() -> new NotFoundException("Not Exist Category"));
 
             if (request.getRequest().getImgFile() != null && request.getRequest().getImgFile().length != 0) {
-                request.getRequest().setImgFile(ImageCompressor.compressJpeg(request.getRequest().getImgFile()));
+                request.getRequest().setImgFile(ImageCompressor.compressImage(request.getRequest().getImgFile()));
             }
 
             Project project = Serializer.toDomain(request.getRequest(), Project.class)
@@ -106,7 +105,7 @@ public class AdminProjectControlService extends BaseService {
 
             if (request.getRequest() != null) {
                 if (request.getRequest().getImgFile() != null && request.getRequest().getImgFile().length != 0) {
-                    request.getRequest().setImgFile(ImageCompressor.compressJpeg(request.getRequest().getImgFile()));
+                    request.getRequest().setImgFile(ImageCompressor.compressImage(request.getRequest().getImgFile()));
                 }
 
                 dtoMap.putAll(request.getRequest().toUpdateMap());

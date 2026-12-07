@@ -41,7 +41,7 @@ public class AdminReviewControlService extends BaseService {
                     .orElseThrow(() -> new NotFoundException("Not Exist Reward"));
 
             if (dto.getRequest().getImgFile() != null && dto.getRequest().getImgFile().length != 0) {
-                dto.getRequest().setImgFile(ImageCompressor.compressJpeg(dto.getRequest().getImgFile()));
+                dto.getRequest().setImgFile(ImageCompressor.compressImage(dto.getRequest().getImgFile()));
             }
             Review review = Serializer.toDomain(dto.getRequest(), Review.class)
                     .toBuilder()
@@ -64,7 +64,7 @@ public class AdminReviewControlService extends BaseService {
 
             if (dto.getRewardId() != null) {
                 if (dto.getRequest().getImgFile() != null && dto.getRequest().getImgFile().length != 0) {
-                    dto.getRequest().setImgFile(ImageCompressor.compressJpeg(dto.getRequest().getImgFile()));
+                    dto.getRequest().setImgFile(ImageCompressor.compressImage(dto.getRequest().getImgFile()));
                 }
                 Reward reward = rewardRepository.findById(dto.getRewardId())
                         .orElseThrow(() -> new NotFoundException("Not Exist Reward"));

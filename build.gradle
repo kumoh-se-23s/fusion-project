@@ -46,6 +46,8 @@ dependencies {
 
     implementation 'com.minihttp:minimal-http-framework:0.1.0-SNAPSHOT'
 
+    implementation 'org.sejda.imageio:webp-imageio:0.1.6'
+
 }
 
 tasks.test {

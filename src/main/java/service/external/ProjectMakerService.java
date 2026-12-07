@@ -100,7 +100,7 @@ public class ProjectMakerService extends BaseService {
         return tx.execute(false, () -> {
 
             if (request.getImgFile() != null && request.getImgFile().length != 0) {
-                request.setImgFile(ImageCompressor.compressJpeg(request.getImgFile()));
+                request.setImgFile(ImageCompressor.compressImage(request.getImgFile()));
             }
 
             AppUser maker = userRepository.findById(makerId)
@@ -141,7 +141,7 @@ public class ProjectMakerService extends BaseService {
             }
 
             if (request.getProjectDataDTO().getImgFile() != null && request.getProjectDataDTO().getImgFile().length != 0) {
-                request.getProjectDataDTO().setImgFile(ImageCompressor.compressJpeg(request.getProjectDataDTO().getImgFile()));
+                request.getProjectDataDTO().setImgFile(ImageCompressor.compressImage(request.getProjectDataDTO().getImgFile()));
             }
 
             Map<String, Object> dtoMap = request.getProjectDataDTO().toUpdateMap();
@@ -155,6 +155,8 @@ public class ProjectMakerService extends BaseService {
 
             if (project.getState() == ProjectState.REJECTED) {
                 dtoMap.put("state", ProjectState.PENDING_APPROVAL);
+            } else if (project.getState() == ProjectState.COMPLETED) {
+                changeDonateDelivery(project);
             }
 
 
@@ -209,5 +211,16 @@ public class ProjectMakerService extends BaseService {
                     .amount((long)dtoList.size())
                     .build();
         });
+    }
+
+    private void changeDonateDelivery(Project project) {
+        List<Donate> projectDonates = donateRepository.findByRewards(rewardRepository.findByProjectId(project.getId()));
+
+        Map<String, Object> dtoMap = new HashMap<>();
+        dtoMap.put("state", true);
+
+        for (Donate donate : projectDonates) {
+            donateRepository.update(donate.getId(), dtoMap);
+        }
     }
 }

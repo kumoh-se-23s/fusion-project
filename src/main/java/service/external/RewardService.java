@@ -57,7 +57,7 @@ public class RewardService extends BaseService {
         }
 
         if (request.getRewardImg() != null && request.getRewardImg().length != 0) {
-            request.setRewardImg(ImageCompressor.compressJpeg(request.getRewardImg()));
+            request.setRewardImg(ImageCompressor.compressImage(request.getRewardImg()));
         }
 
         if (request.getProjectFk() == null) {
@@ -263,7 +263,7 @@ public class RewardService extends BaseService {
 
         if (request.getRewardImg() != null && request.getRewardImg().length != 0) {
             updates.put("imgFile",
-                    ImageCompressor.compressJpeg(request.getRewardImg()));
+                    ImageCompressor.compressImage(request.getRewardImg()));
         }
 
         if (request.getRewardText() != null) {
