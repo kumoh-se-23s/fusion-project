@@ -2,6 +2,7 @@ package service.external;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import config.AuthProperties;
 import constant.RedisKey;
 import constant.Role;
 import exception.*;
@@ -59,7 +60,7 @@ public class SocialAuthService extends BaseService {
     public TokenResponse socialSignUp(String key, CreateSocialUserRequest request, String cookieHeader) {
         //다른 사람이 자기 소셜 계정으로 받은 회원가입 링크를 보내 오면, 내 정보(주소, 전화번호)가 그 사람의 소셜 계정에 묶인다
         //콜백이 이 브라우저에 심은 쿠키와 key가 같을 때만 가입시킨다
-        if (!CookieUtil.matches(cookieHeader, AuthService.SIGNUP_KEY_COOKIE_NAME, key)) {
+        if (!CookieUtil.matches(cookieHeader, AuthProperties.get("SIGNUP_KEY_COOKIE_NAME"), key)) {
             throw new UnauthorizedException();
         }
 
