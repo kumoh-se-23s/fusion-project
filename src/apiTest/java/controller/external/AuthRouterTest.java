@@ -325,6 +325,124 @@ class AuthRouterTest extends ApiTest {
     }
 
     @Nested
+    @ApiEndpoint(method = "POST", path = "/auth/refresh")
+    @DisplayName("POST /auth/refresh - 토큰 재발급")
+    class Refresh {
+
+        @Nested
+        @DisplayName("Http")
+        class Http {
+            @Test
+            @DisplayName("유효한 refresh 토큰이면 200과 새 access/refresh 토큰을 돌려주고 Redis jti가 교체된다")
+            void success() {
+                AppUser user = createUser();
+                TokenResponse issued = bean(AuthService.class).issueTokenPair(user.getId());
+
+                ApiResponse response = client.post("/auth/refresh")
+                        .bearer(issued.getRefreshToken())
+                        .send().assertStatus(200);
+
+                String newAccess = response.json("/accessToken").asText();
+                String newRefresh = response.json("/refreshToken").asText();
+                assertNotEquals(issued.getAccessToken(), newAccess);
+                assertNotEquals(issued.getRefreshToken(), newRefresh);
+                assertIssuedFor(user.getId(), newAccess, newRefresh);
+            }
+
+            @Test
+            @DisplayName("재발급 후 새 access 토큰은 동작하고, 이전 access/refresh 토큰은 401로 거절된다")
+            void rotatesTokens() {
+                AppUser user = createUser();
+                TokenResponse issued = bean(AuthService.class).issueTokenPair(user.getId());
+
+                ApiResponse response = client.post("/auth/refresh")
+                        .bearer(issued.getRefreshToken())
+                        .send().assertStatus(200);
+
+                String newAccess = response.json("/accessToken").asText();
+                client.get("/user/me").bearer(newAccess).send().assertStatus(200);
+                client.get("/user/me").bearer(issued.getAccessToken()).send().assertStatus(401);
+                client.post("/auth/refresh").bearer(issued.getRefreshToken()).send().assertStatus(401);
+            }
+
+            @Test
+            @DisplayName("access 토큰으로 재발급을 요청하면 401")
+            void accessTokenRejected() {
+                AppUser user = createUser();
+                String accessToken = login(user);
+
+                client.post("/auth/refresh").bearer(accessToken).send().assertStatus(401);
+            }
+
+            @Test
+            @DisplayName("로그아웃한 유저의 refresh 토큰이면 401")
+            void loggedOutRefreshTokenRejected() {
+                AppUser user = createUser();
+                TokenResponse issued = bean(AuthService.class).issueTokenPair(user.getId());
+                bean(AuthService.class).logout(user.getId());
+
+                client.post("/auth/refresh").bearer(issued.getRefreshToken()).send().assertStatus(401);
+            }
+
+            @Test
+            @DisplayName("토큰이 없으면 401")
+            void noToken() {
+                client.post("/auth/refresh").send().assertStatus(401);
+            }
+
+            @Test
+            @DisplayName("JWT가 아닌 토큰이면 401")
+            void invalidToken() {
+                client.post("/auth/refresh").bearer("not-a-jwt").send().assertStatus(401);
+            }
+
+            @Test
+            @DisplayName("Bearer가 아닌 스킴이면 401")
+            void wrongScheme() {
+                AppUser user = createUser();
+                TokenResponse issued = bean(AuthService.class).issueTokenPair(user.getId());
+
+                client.post("/auth/refresh")
+                        .header("Authorization", "Basic " + issued.getRefreshToken())
+                        .send().assertStatus(401);
+            }
+        }
+
+        @Nested
+        @DisplayName("Logic")
+        class Logic {
+            @Test
+            @DisplayName("유효한 refresh 토큰이면 새 토큰 쌍을 발급하고 Redis를 갱신한다")
+            void success() {
+                AppUser user = createUser();
+                TokenResponse issued = bean(AuthService.class).issueTokenPair(user.getId());
+
+                TokenResponse refreshed = bean(AuthService.class).refresh(issued.getRefreshToken());
+
+                assertNotEquals(issued.getAccessToken(), refreshed.getAccessToken());
+                assertNotEquals(issued.getRefreshToken(), refreshed.getRefreshToken());
+                assertIssuedFor(user.getId(), refreshed.getAccessToken(), refreshed.getRefreshToken());
+            }
+
+            @Test
+            @DisplayName("null 또는 빈 토큰이면 UnauthorizedException")
+            void blankToken() {
+                assertThrows(UnauthorizedException.class, () -> bean(AuthService.class).refresh(null));
+                assertThrows(UnauthorizedException.class, () -> bean(AuthService.class).refresh("   "));
+            }
+
+            @Test
+            @DisplayName("Redis 화이트리스트에 등록되지 않은 refresh 토큰이면 UnauthorizedException")
+            void unregisteredToken() {
+                AppUser user = createUser();
+                String unregistered = bean(JwtTokenProvider.class).createRefreshToken(user.getId());
+
+                assertThrows(UnauthorizedException.class, () -> bean(AuthService.class).refresh(unregistered));
+            }
+        }
+    }
+
+    @Nested
     @ApiEndpoint(method = "POST", path = "/auth/logout")
     @DisplayName("POST /auth/logout - 로그아웃")
     class Logout {
