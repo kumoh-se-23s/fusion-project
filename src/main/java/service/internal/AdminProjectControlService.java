@@ -29,6 +29,8 @@ import java.util.Optional;
 @RequiredArgsConstructor
 public class AdminProjectControlService extends BaseService {
     private final ProjectRepository projectRepository;
+    private final DonateRepository donateRepository;
+    private final RewardRepository rewardRepository;
     private final UserRepository userRepository;
     private final CategoryRepository categoryRepository;
     private final ProjectLikeRepository projectLikeRepository;
@@ -103,15 +105,6 @@ public class AdminProjectControlService extends BaseService {
         return tx.execute(false, () -> {
             Map<String, Object> dtoMap = new HashMap<>();
 
-            if (request.getRequest() != null) {
-                if (request.getRequest().getImgFile() != null && request.getRequest().getImgFile().length != 0) {
-                    request.getRequest().setImgFile(ImageCompressor.compressImage(request.getRequest().getImgFile()));
-                }
-
-                dtoMap.putAll(request.getRequest().toUpdateMap());
-
-            }
-
             if (request.getCategoryId() != null) {
                 if (!categoryRepository.isExistById(request.getCategoryId())) {
                     throw new NotFoundException("Not Exist Category");
@@ -125,6 +118,19 @@ public class AdminProjectControlService extends BaseService {
                 }
 
                 dtoMap.put("maker", request.getMakerId());
+            }
+
+
+            if (request.getRequest() != null) {
+                if (request.getRequest().getImgFile() != null && request.getRequest().getImgFile().length != 0) {
+                    request.getRequest().setImgFile(ImageCompressor.compressImage(request.getRequest().getImgFile()));
+                }
+
+                dtoMap.putAll(request.getRequest().toUpdateMap());
+
+                if (request.getRequest().getState() == ProjectState.COMPLETED) {
+                    changeDonateDelivery(projectId);
+                }
             }
 
             return new IdResponse(
@@ -173,4 +179,14 @@ public class AdminProjectControlService extends BaseService {
         });
     }
 
+    private void changeDonateDelivery(Long projectId) {
+        List<Donate> projectDonates = donateRepository.findByRewards(rewardRepository.findByProjectId(projectId));
+
+        Map<String, Object> dtoMap = new HashMap<>();
+        dtoMap.put("state", true);
+
+        for (Donate donate : projectDonates) {
+            donateRepository.update(donate.getId(), dtoMap);
+        }
+    }
 }

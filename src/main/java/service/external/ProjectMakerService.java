@@ -155,8 +155,6 @@ public class ProjectMakerService extends BaseService {
 
             if (project.getState() == ProjectState.REJECTED) {
                 dtoMap.put("state", ProjectState.PENDING_APPROVAL);
-            } else if (project.getState() == ProjectState.COMPLETED) {
-                changeDonateDelivery(project);
             }
 
 
@@ -211,16 +209,5 @@ public class ProjectMakerService extends BaseService {
                     .amount((long)dtoList.size())
                     .build();
         });
-    }
-
-    private void changeDonateDelivery(Project project) {
-        List<Donate> projectDonates = donateRepository.findByRewards(rewardRepository.findByProjectId(project.getId()));
-
-        Map<String, Object> dtoMap = new HashMap<>();
-        dtoMap.put("state", true);
-
-        for (Donate donate : projectDonates) {
-            donateRepository.update(donate.getId(), dtoMap);
-        }
     }
 }
