@@ -15,11 +15,11 @@ import model.dto.request.review.CreateReviewRequest;
 import model.dto.request.reward.CreateRewardDataRequest;
 import model.dto.request.user.UpdateUserRequest;
 import model.dto.response.DataCollectionResponse;
+import model.dto.response.Donate.DonateUserResponse;
 import model.dto.response.IdResponse;
 import model.dto.response.project.ProjectRewardResponse;
 import model.dto.response.reward.RewardInfoResponse;
-import model.dto.response.reward.RewardUserResponse;
-import model.dto.response.user.UserAddressResponse;
+import model.dto.response.reward.RewardDonateResponse;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.ClassOrderer;
@@ -83,11 +83,11 @@ public class MainTest extends DatabaseTest {
             assertEquals(db.maker1CompleteProject.getId(), response.getProjectInfo().getProjectId());
             assertEquals(2, response.getRewards().size());
             Map<String, RewardInfoResponse> list = new HashMap<>();
-            Map<String, UserAddressResponse> list2 = new HashMap<>();
-            for (RewardUserResponse reward : response.getRewards()) {
+            Map<String, DonateUserResponse> list2 = new HashMap<>();
+            for (RewardDonateResponse reward : response.getRewards()) {
                 list.put(reward.getRewardInfoResponse().getName()
                         , reward.getRewardInfoResponse());
-                for (UserAddressResponse user : reward.getUserAddressInfo()) {
+                for (DonateUserResponse user : reward.getUserAddressInfo()) {
                     list2.put(user.getAddress(),
                             user);
                 }

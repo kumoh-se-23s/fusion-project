@@ -18,6 +18,7 @@ import model.dto.ProjectData;
 import model.dto.request.project.CreateProjectRequest;
 import model.dto.request.project.EditProjectRequest;
 import model.dto.response.*;
+import model.dto.response.project.ProjectRewardResponse;
 import service.external.ProjectMakerService;
 import service.external.ProjectQueryService;
 
@@ -94,6 +95,10 @@ public class ProjectRouter extends BaseRouter {
     @Get("/my-deny")
     public DataCollectionResponse<DenyProjectData> getMyDenyProject(@Depends(CurrentUser.class) Long userId) {
         return projectMakerService.getAllDenyProjects(userId);
+    }
+    @Get("/donate-user-address/{project_id}")
+    public SingleDataResponse<ProjectRewardResponse> getMyDenyProject(@Depends(CurrentUser.class) Long userId, @Path("project_id") Long projectId) {
+        return projectMakerService.getProjectByReward(userId, projectId);
     }
     @Get("/image/{project_id}")
     public ImageResponse getImage(@Path("project_id") Long projectId) {

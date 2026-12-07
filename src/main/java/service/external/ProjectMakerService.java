@@ -2,6 +2,7 @@ package service.external;
 
 import constant.ProjectState;
 import exception.*;
+import lombok.Data;
 import lombok.RequiredArgsConstructor;
 import model.Serializer;
 import model.domain.*;
@@ -11,10 +12,13 @@ import model.dto.request.project.CreateProjectRequest;
 import model.dto.request.project.EditProjectRequest;
 import model.dto.response.DataCollectionResponse;
 import model.dto.response.DeleteResponse;
+import model.dto.response.Donate.DonateInfoResponse;
+import model.dto.response.Donate.DonateUserResponse;
 import model.dto.response.IdResponse;
+import model.dto.response.SingleDataResponse;
 import model.dto.response.project.ProjectInfoResponse;
 import model.dto.response.reward.RewardInfoResponse;
-import model.dto.response.reward.RewardUserResponse;
+import model.dto.response.reward.RewardDonateResponse;
 import model.dto.response.project.ProjectRewardResponse;
 import model.dto.response.user.UserAddressResponse;
 import repository.*;
@@ -43,16 +47,16 @@ public class ProjectMakerService extends BaseService {
     private final DenyProjectRepository denyProjectRepository;
 
     //1.프로젝트의 리워드 정보와 리워드별 후원자 배송지
-    public DataCollectionResponse<ProjectRewardResponse> getProjectByReward(Long makerId) {
+    public DataCollectionResponse<ProjectRewardResponse> getProjectsByReward(Long makerId) {
         return tx.execute(true, () -> {
             List<Project> projectList = projectRepository.findByUserId(makerId);
 
             List<Reward> rewardList = rewardRepository.findByProjects(projectList);
             List<Donate> donateList = donateRepository.findByRewards(rewardList);
 
-            Map<Long, List<UserAddressResponse>> rewardIdSet = new HashMap<>();
+            Map<Long, List<DonateUserResponse>> rewardIdSet = new HashMap<>();
 
-            Map<Long, List<RewardUserResponse>> projectIdSet = new HashMap<>();
+            Map<Long, List<RewardDonateResponse>> projectIdSet = new HashMap<>();
 
             List<ProjectRewardResponse> projectRewardResponseList = new ArrayList<>();
 
@@ -61,29 +65,39 @@ public class ProjectMakerService extends BaseService {
                 if (donate.getUser() == null) {
                     continue;
                 }
-                UserAddressResponse userAddressDTO =
-                    Serializer.toData(donate.getUser(), UserAddressResponse.class);
+
+                DonateInfoResponse donateInfoResponse = Serializer.toData(donate, DonateInfoResponse.class);
+                UserAddressResponse userAddressResponse = Serializer.toData(donate.getUser(), UserAddressResponse.class);
 
                 rewardIdSet.computeIfAbsent(donate.getReward().getId(), k -> new ArrayList<>())
-                    .add(userAddressDTO);
+                    .add(new DonateUserResponse(donateInfoResponse, userAddressResponse));
                 }
 
             for (Reward reward : rewardList) {
-                RewardUserResponse rewardUserResponse = RewardUserResponse.builder()
-                    .rewardInfoResponse(Serializer.toData(reward, RewardInfoResponse.class))
-                    .userAddressInfo(rewardIdSet.getOrDefault(reward.getId(), List.of()))
-                    .amount((long) rewardIdSet.size())
-                    .build();
+                List<DonateUserResponse> donateUserResponses = rewardIdSet.getOrDefault(reward.getId(), List.of());
+                DataCollectionResponse<DonateUserResponse> donateDtos = DataCollectionResponse.<DonateUserResponse>builder()
+                        .datas(donateUserResponses)
+                        .amount((long) donateUserResponses.size())
+                        .build();
+                RewardDonateResponse rewardDonateResponse = RewardDonateResponse.builder()
+                                                                                .rewardInfoResponse(Serializer.toData(reward, RewardInfoResponse.class))
+                                                                                .donateUserResponses(donateDtos)
+                                                                                .build();
 
                 projectIdSet.computeIfAbsent(reward.getProject().getId(), k -> new ArrayList<>())
-                    .add(rewardUserResponse);
+                    .add(rewardDonateResponse);
             }
 
             for (Project project : projectList) {
+                List<RewardDonateResponse> rewardDonateResponses = projectIdSet.getOrDefault(project.getId(), List.of());
+                DataCollectionResponse<RewardDonateResponse> rewardDtos = DataCollectionResponse.<RewardDonateResponse>builder()
+                        .datas(rewardDonateResponses)
+                        .amount((long) rewardDonateResponses.size())
+                        .build();
+
                 ProjectRewardResponse projectRewardResponse = ProjectRewardResponse.builder()
                     .projectInfo(Serializer.toData(project, ProjectInfoResponse.class))
-                    .rewards(projectIdSet.getOrDefault(project.getId(), List.of()))
-                    .amount((long) projectIdSet.size())
+                    .rewards(rewardDtos)
                     .build();
 
                 projectRewardResponseList.add(projectRewardResponse);
@@ -208,6 +222,60 @@ public class ProjectMakerService extends BaseService {
                     .datas(dtoList)
                     .amount((long)dtoList.size())
                     .build();
+        });
+    }
+    public SingleDataResponse<ProjectRewardResponse> getProjectByReward(Long makerId, Long projectId) {
+        return tx.execute(true, () -> {
+            Project project = projectRepository.findById(projectId)
+                    .orElseThrow(() -> new NotFoundException("Not Exist Project"));
+            if (!Objects.equals(project.getMaker().getId(), makerId)) {
+                throw new InvalidUserException();
+            }
+
+            List<Reward> rewardList = rewardRepository.findByProjectId(project.getId());
+            List<Donate> donateList = donateRepository.findByRewards(rewardList);
+
+            Map<Long, List<DonateUserResponse>> rewardIdSet = new HashMap<>();
+
+            List<RewardDonateResponse> rewardDonateResponses = new ArrayList<>();
+
+            for (Donate donate : donateList) {
+                //탈퇴한 사용자의 후원은 배송지가 없으므로 제외
+                if (donate.getUser() == null) {
+                    continue;
+                }
+
+                DonateInfoResponse donateInfoResponse = Serializer.toData(donate, DonateInfoResponse.class);
+                UserAddressResponse userAddressResponse = Serializer.toData(donate.getUser(), UserAddressResponse.class);
+
+                rewardIdSet.computeIfAbsent(donate.getReward().getId(), k -> new ArrayList<>())
+                    .add(new DonateUserResponse(donateInfoResponse, userAddressResponse));
+                }
+
+            for (Reward reward : rewardList) {
+                List<DonateUserResponse> donateUserResponses = rewardIdSet.getOrDefault(reward.getId(), List.of());
+                DataCollectionResponse<DonateUserResponse> donateDtos = DataCollectionResponse.<DonateUserResponse>builder()
+                        .datas(donateUserResponses)
+                        .amount((long) donateUserResponses.size())
+                        .build();
+                RewardDonateResponse rewardDonateResponse = RewardDonateResponse.builder()
+                                                                                .rewardInfoResponse(Serializer.toData(reward, RewardInfoResponse.class))
+                                                                                .donateUserResponses(donateDtos)
+                                                                                .build();
+
+                rewardDonateResponses.add(rewardDonateResponse);
+            }
+            DataCollectionResponse<RewardDonateResponse> rewardDtos = DataCollectionResponse.<RewardDonateResponse>builder()
+                        .datas(rewardDonateResponses)
+                        .amount((long) rewardDonateResponses.size())
+                        .build();
+
+            ProjectRewardResponse projectRewardResponse = ProjectRewardResponse.builder()
+                .projectInfo(Serializer.toData(project, ProjectInfoResponse.class))
+                .rewards(rewardDtos)
+                .build();
+
+            return new SingleDataResponse<>(projectRewardResponse);
         });
     }
 }

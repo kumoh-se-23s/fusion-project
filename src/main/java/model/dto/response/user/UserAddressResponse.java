@@ -9,6 +9,7 @@ import lombok.NoArgsConstructor;
 import model.domain.AppUser;
 import model.dto.response.Response;
 
+
 @Getter
 @Builder
 @NoArgsConstructor
@@ -19,5 +20,4 @@ public class UserAddressResponse extends Response {
     private Long userId;
 
     private String address;
-
 }
