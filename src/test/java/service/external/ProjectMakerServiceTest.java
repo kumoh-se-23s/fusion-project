@@ -36,8 +36,8 @@ public class ProjectMakerServiceTest extends DatabaseTest {
 
     @Test
     @DisplayName("프로젝트의 리워드와 리워드별 후원자를 조회한다")
-    void getProjectByReward() {
-        DataCollectionResponse<ProjectRewardResponse> responseDTO = projectMakerService.getProjectByReward(db.maker1.getId());
+    void getProjectDonateAddress() {
+        DataCollectionResponse<ProjectRewardResponse> responseDTO = projectMakerService.getProjectDonateAddress(db.maker1.getId());
         LOG.info(responseDTO.toJsonString());
         for (ProjectRewardResponse response : responseDTO.getDatas()) {
             if (response.getProjectInfo().getProjectId().equals(db.maker1CompleteProject.getId())) {

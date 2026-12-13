@@ -2,7 +2,6 @@ package service.external;
 
 import constant.ProjectState;
 import exception.*;
-import lombok.Data;
 import lombok.RequiredArgsConstructor;
 import model.Serializer;
 import model.domain.*;
@@ -224,7 +223,7 @@ public class ProjectMakerService extends BaseService {
                     .build();
         });
     }
-    public SingleDataResponse<ProjectRewardResponse> getProjectByReward(Long makerId, Long projectId) {
+    public SingleDataResponse<ProjectRewardResponse> getProjectDonateAddress(Long makerId, Long projectId) {
         return tx.execute(true, () -> {
             Project project = projectRepository.findById(projectId)
                     .orElseThrow(() -> new NotFoundException("Not Exist Project"));

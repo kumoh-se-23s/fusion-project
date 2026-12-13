@@ -4,15 +4,7 @@ import auth.CurrentUser;
 import com.minihttp.core.response.ImageResponse;
 import com.minihttp.core.route.BaseRouter;
 import com.minihttp.core.route.annotation.*;
-import com.minihttp.packet.HttpResponse;
-import com.minihttp.packet.protocol.ContentType;
-import com.minihttp.packet.protocol.HttpHeaderField;
 import com.minihttp.packet.protocol.HttpStatus;
-import com.minihttp.packet.protocol.HttpVersion;
-import com.minihttp.packet.structure.DefaultHttpBody;
-import com.minihttp.packet.structure.DefaultHttpHeader;
-import com.minihttp.packet.structure.HttpBody;
-import com.minihttp.packet.structure.HttpHeader;
 import model.dto.DenyProjectData;
 import model.dto.ProjectData;
 import model.dto.request.project.CreateProjectRequest;
@@ -97,8 +89,8 @@ public class ProjectRouter extends BaseRouter {
         return projectMakerService.getAllDenyProjects(userId);
     }
     @Get("/donate-user-address/{project_id}")
-    public SingleDataResponse<ProjectRewardResponse> getMyDenyProject(@Depends(CurrentUser.class) Long userId, @Path("project_id") Long projectId) {
-        return projectMakerService.getProjectByReward(userId, projectId);
+    public SingleDataResponse<ProjectRewardResponse> getProjectDonateAddress(@Depends(CurrentUser.class) Long userId, @Path("project_id") Long projectId) {
+        return projectMakerService.getProjectDonateAddress(userId, projectId);
     }
     @Get("/image/{project_id}")
     public ImageResponse getImage(@Path("project_id") Long projectId) {
