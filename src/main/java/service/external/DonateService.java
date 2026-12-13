@@ -324,7 +324,7 @@ public class DonateService extends BaseService {
             }
 
 
-            List<AdminDonateResponse> dtoList = Serializer.toDataList(List.of(), AdminDonateResponse.class);
+            List<AdminDonateResponse> dtoList = Serializer.toDataList(donateList, AdminDonateResponse.class);
 
             return DataCollectionResponse.<AdminDonateResponse>builder()
                 .amount((long) dtoList.size())
