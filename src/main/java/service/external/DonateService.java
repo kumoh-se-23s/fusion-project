@@ -6,30 +6,22 @@ import exception.*;
 import lombok.RequiredArgsConstructor;
 
 import model.Serializer;
-import model.domain.AppUser;
-import model.domain.Donate;
-import model.domain.Project;
-import model.domain.Reward;
+import model.domain.*;
 
 import model.dto.DonateData;
 import model.dto.request.donate.CreateDonateRequest;
 import model.dto.response.DataCollectionResponse;
 import model.dto.response.Donate.AdminDonateResponse;
+import model.dto.response.Donate.MyDonateResponse;
 import model.dto.response.SingleDataResponse;
 import model.dto.response.IdResponse;
 
-import repository.DonateRepository;
-import repository.ProjectRepository;
-import repository.RewardRepository;
-import repository.UserRepository;
+import repository.*;
 
 import service.BaseService;
 
 import java.math.BigDecimal;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
+import java.util.*;
 
 @RequiredArgsConstructor
 public class DonateService extends BaseService {
@@ -38,6 +30,7 @@ public class DonateService extends BaseService {
     private final RewardRepository rewardRepository;
     private final ProjectRepository projectRepository;
     private final UserRepository userRepository;
+    private final ReviewRepository reviewRepository;
 
 
      // 중복 후원 검사
@@ -463,5 +456,89 @@ public class DonateService extends BaseService {
                 .amount((long) dtoList.size())
                 .datas(dtoList)
                 .build();
+    }
+
+    public DataCollectionResponse<MyDonateResponse> getUserDonates(
+            Long userId,
+            Long rewardId,
+            Long projectId
+    ) {
+        return tx.execute(true, () -> {
+
+            if (rewardId != null && projectId != null) {
+                throw new InvalidRequestException("Invalid Request parameter");
+            }
+
+            List<Donate> donateList;
+            List<Review> reviewList;
+
+            if (rewardId != null) {
+                Reward reward = rewardRepository.findById(rewardId)
+                        .orElseThrow(() -> new NotFoundException("Not Exist Reward"));
+
+                Project project = reward.getProject();
+
+                if (!userId.equals(project.getMaker().getId())) {
+                    throw new NotMakerException("User is Not Project Maker");
+                }
+
+                donateList = donateRepository.findByRewards(List.of(reward));
+                reviewList = reviewRepository.findByReward(rewardId);
+
+            } else if (projectId != null){
+                Project project = projectRepository.findById(projectId)
+                    .orElseThrow(() -> new NotFoundException("Not Exist Project"));
+
+                List<Reward> rewardList = rewardRepository.findByProjectId(projectId);
+
+                if (rewardList.isEmpty()) {
+                    throw new NotFoundException("Not Found Project's Rewards");
+                }
+
+                if (!userId.equals(project.getMaker().getId())) {
+                    throw new NotMakerException("User is Not Project Maker");
+                }
+
+                donateList = donateRepository.findByRewards(rewardList);
+                reviewList = reviewRepository.findByRewards(rewardList);
+
+            } else {
+                if (!userRepository.isExistById(userId)) {
+                    throw new NotFoundException("Not Exist User");
+                }
+
+                donateList = donateRepository.findByUserId(userId);
+                reviewList = reviewRepository.findByUser(userId);
+            }
+
+            List<MyDonateResponse> myDonateResponseList = new ArrayList<>();
+
+            for (Donate donate : donateList) {
+                if (donate.getUser() == null) {
+                    continue;
+                }
+
+                DonateData dto = Serializer.toData(donate, DonateData.class);
+                Boolean isWriteReview = false;
+
+                for (Review review : reviewList) {
+                    if (
+                        Objects.equals(review.getUser().getId(), donate.getUser().getId())
+                        && Objects.equals(review.getReward().getId(), donate.getReward().getId())
+                    ) {
+                        isWriteReview = true;
+                    }
+                }
+                myDonateResponseList.add(MyDonateResponse.builder()
+                        .donateData(dto)
+                        .isWriteReview(isWriteReview)
+                        .build()
+                );
+            }
+            return DataCollectionResponse.<MyDonateResponse>builder()
+                    .datas(myDonateResponseList)
+                    .amount((long) myDonateResponseList.size())
+                    .build();
+        });
     }
 }

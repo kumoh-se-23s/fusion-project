@@ -8,6 +8,7 @@ import com.minihttp.core.route.annotation.*;
 import model.dto.DonateData;
 import model.dto.request.donate.CreateDonateRequest;
 import model.dto.response.DataCollectionResponse;
+import model.dto.response.Donate.MyDonateResponse;
 import model.dto.response.IdResponse;
 
 import service.external.DonateService;
@@ -38,18 +39,12 @@ public class DonateRouter extends BaseRouter {
 
      // 사용자, 리워드, 프로젝트별 후원 조회
      @Get()
-     public DataCollectionResponse<DonateData> getDonates(
-             @Depends(CurrentUser.class) Long loginUserId,
-             @Query(value = "user_id", required = false) Long userId,
+     public DataCollectionResponse<MyDonateResponse> getDonates(
+            @Depends(CurrentUser.class) Long loginUserId,
              @Query(value = "reward_id", required = false) Long rewardId,
              @Query(value = "project_id", required = false) Long projectId) {
 
-         return donateService.getDonates(
-                 loginUserId,
-                 Optional.ofNullable(userId),
-                 Optional.ofNullable(rewardId),
-                 Optional.ofNullable(projectId)
-         );
+         return donateService.getUserDonates(loginUserId, rewardId, projectId);
      }
 
 
