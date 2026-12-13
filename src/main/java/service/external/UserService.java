@@ -24,6 +24,7 @@ import repository.UserRoleRelationRepository;
 import repository.UserRoleRepository;
 import service.BaseService;
 import util.AccountUtil;
+import util.ValidationUtil;
 
 import java.security.NoSuchAlgorithmException;
 import java.security.spec.InvalidKeySpecException;
@@ -32,6 +33,7 @@ import java.security.spec.InvalidKeySpecException;
 public class UserService extends BaseService {
     private static final int BAD_REQUEST = 400;
 
+    private final ValidationUtil validationUtil;
     private final LocalAccountRepository localAccountRepository;
     private final UserRepository userRepository;
     private final UserRoleRepository userRoleRepository;
@@ -168,8 +170,17 @@ public class UserService extends BaseService {
             }
 
             String phoneNum = request.getPhone();
+            if(!validationUtil.isValidPhone(phoneNum)) {
+                throw new InvalidRequestException("휴대폰 번호 형식이 올바르지 않습니다. (예: 010-1234-5678)");
+            }
+
             if(phoneNum != null && !phoneNum.equals(user.getPhone()) && userRepository.isExistPhoneNumber(phoneNum)) {
                 throw new AlreadyExistException("이미 사용 중인 휴대폰 번호입니다.");
+            }
+
+            String postalCode = request.getPostalCode();
+            if(!validationUtil.isPostalCode(postalCode)) {
+                throw new InvalidRequestException("우편번호 형식이 올바르지 않습니다.");
             }
 
             Long updateResult = userRepository.updateUser(userId, request.toUpdateMap()).orElseThrow(NotFoundException::new);
