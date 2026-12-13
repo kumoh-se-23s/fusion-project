@@ -91,4 +91,13 @@ public class ProjectRepository extends BaseRepositoryImpl<Project, Long> {
                 .build()
         );
     }
+
+    public List<Project> findExpired(LocalDateTime now) {
+        return find(Filter.builder()
+                    .conditions(Map.of("state", ProjectState.APPROVED))
+                    .build())
+            .stream()
+            .filter(project -> !project.getEndDate().isAfter(now))
+            .toList();
+    }
 }

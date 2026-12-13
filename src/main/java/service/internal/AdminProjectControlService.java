@@ -14,6 +14,7 @@ import service.BaseService;
 import util.ImageCompressor;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -89,12 +90,14 @@ public class AdminProjectControlService extends BaseService {
             if (project.getEndDate() == null || project.getStartDate() == null) {
                 throw new NotNullException("Date is Null");
             }
-            if (!project.getStartDate().isBefore(LocalDate.now().atStartOfDay())) {
+            if (!LocalDate.now().atStartOfDay().isBefore(project.getStartDate())) {
                 throw new OutOfRangeException("startDate must be after today");
             }
             if (!project.getEndDate().isAfter(project.getStartDate())) {
                 throw new OutOfRangeException("endDate must be after startDate");
             }
+
+
 
             return new IdResponse(projectRepository.create(project).getId());
         });
@@ -179,6 +182,26 @@ public class AdminProjectControlService extends BaseService {
         });
     }
 
+    public int closeExpiredProject() {
+        return tx.execute(false, () -> {
+            List<Project> expired =
+                    projectRepository.findExpired(LocalDateTime.now());
+
+            for (Project project : expired) {
+                ProjectState result =
+                        project.getDonateAmount().compareTo(project.getPurposeAmount()) >= 0
+                                ? ProjectState.COMPLETED  // 목표액과 같아도 성공
+                                : ProjectState.FAILED;
+
+                projectRepository.update(project.getId(), Map.of("state", result));
+                if (result == ProjectState.COMPLETED) {
+                    changeDonateDelivery(project.getId());
+                }
+            }
+
+            return expired.size();
+        });
+    }
     private void changeDonateDelivery(Long projectId) {
         List<Donate> projectDonates = donateRepository.findByRewards(rewardRepository.findByProjectId(projectId));
 
@@ -189,4 +212,5 @@ public class AdminProjectControlService extends BaseService {
             donateRepository.update(donate.getId(), dtoMap);
         }
     }
+
 }
