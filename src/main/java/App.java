@@ -1,6 +1,7 @@
+import Scheduler.ProjectExpiredScheduler;
 import com.minihttp.MiniHttp;
 import com.minihttp.config.ServerConfig;
-import config.AppConfig;
+import config.AppLifespan;
 import config.AuthProperties;
 import config.CorsConfig;
 import controller.external.*;
@@ -14,6 +15,7 @@ import handler.BusinessExceptionHandler;
 import handler.DataBaseExceptionHandler;
 import handler.StructureExceptionHandler;
 import service.OAuthClient;
+import service.internal.AdminProjectControlService;
 import util.RedisUtil;
 
 import java.net.http.HttpClient;
@@ -21,7 +23,6 @@ import java.net.http.HttpClient;
 
 public class App {
     public static void main(String[] args) throws Exception {
-        AppConfig app = new AppConfig();
 
         // 자동 주입이 안 되는 것만 직접 등록 (OAuthClient: HttpClient·String 생성자 인자)
         RedisUtil redisUtil = new RedisUtil();
@@ -35,6 +36,13 @@ public class App {
         MiniHttp.create()
                 .provide(RedisUtil.class, redisUtil)
                 .provide(OAuthClient.class, oAuthClient)
+                .lifespan(new AppLifespan())
+                .onStartup(ProjectExpiredScheduler::bind)
+                .schedule(
+                    ProjectExpiredScheduler.NAME,
+                    ProjectExpiredScheduler.SCHEDULE,
+                    ProjectExpiredScheduler::run
+                )
                 // External Routers
                 .includeRouter(CategoryRouter.class)
                 .includeRouter(DonateRouter.class)
