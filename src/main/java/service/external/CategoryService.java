@@ -2,6 +2,7 @@ package service.external;
 
 import constant.AdminProjectSearchType;
 import constant.CategorySearchType;
+import constant.ProjectState;
 import exception.InvalidSearchTypeException;
 import exception.NotFoundException;
 import lombok.RequiredArgsConstructor;
@@ -74,6 +75,13 @@ public class CategoryService extends BaseService {
             CategorySearchType categorySearchType,
             Integer limit) {
         List<Project> projectList = projectRepository.findByCategory(categoryList);
+        projectList = projectList.stream()
+                .filter(d ->
+                        d.getState() == ProjectState.IN_PROGRESS
+                        || d.getState() == ProjectState.COMPLETED
+                        || d.getState() == ProjectState.APPROVED
+                        || d.getState() == ProjectState.FAILED)
+                .toList();
 
         Map<Long, Long> countMap = projectList.stream()
                 .collect(Collectors.groupingBy(
