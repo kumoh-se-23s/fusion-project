@@ -2,15 +2,18 @@ package Scheduler;
 
 import com.minihttp.core.inject.Container;
 import com.minihttp.core.schedule.Schedule;
-import lombok.extern.slf4j.Slf4j;
+import com.minihttp.log.MiniHttpLogging;
 import service.internal.AdminProjectControlService;
 
 import java.time.Duration;
 
-@Slf4j
+
 public final class ProjectScheduler {
 
-    public static final String NAME = "close-expired-projects";
+    private static final System.Logger LOGGER =
+            MiniHttpLogging.logger(MiniHttpLogging.SCHEDULER);
+
+    public static final String NAME = "projects-state-scheduler";
 
 
     public static final Schedule SCHEDULE =
@@ -30,16 +33,16 @@ public final class ProjectScheduler {
         try {
             int count = projectService.openReadyProject();
             if (count > 0) {
-                log.info("Open {} projects", count);
+                LOGGER.log(System.Logger.Level.INFO, "Opened {0} projects", count);
             }
 
             count = projectService.closeExpiredProject();
 
             if (count > 0) {
-                log.info("Closed {} expired projects", count);
+                LOGGER.log(System.Logger.Level.INFO, "Closed {0} expired projects", count);
             }
         } catch (Exception e) {
-            log.error("Failed to schedule projects", e);
+            LOGGER.log(System.Logger.Level.ERROR, "Failed to schedule projects", e);
         }
     }
 }
