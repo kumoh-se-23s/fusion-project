@@ -94,10 +94,19 @@ public class ProjectRepository extends BaseRepositoryImpl<Project, Long> {
 
     public List<Project> findExpired(LocalDateTime now) {
         return find(Filter.builder()
-                    .conditions(Map.of("state", ProjectState.APPROVED))
+                    .conditions(Map.of("state", ProjectState.IN_PROGRESS))
                     .build())
             .stream()
             .filter(project -> !project.getEndDate().isAfter(now))
+            .toList();
+    }
+
+    public List<Project> findReadyToOpen(LocalDateTime now) {
+        return find(Filter.builder()
+                    .conditions(Map.of("state", ProjectState.APPROVED))
+                    .build())
+            .stream()
+            .filter(project -> !project.getStartDate().isAfter(now))
             .toList();
     }
 }

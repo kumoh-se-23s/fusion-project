@@ -1,4 +1,4 @@
-import Scheduler.ProjectExpiredScheduler;
+import Scheduler.ProjectScheduler;
 import com.minihttp.MiniHttp;
 import com.minihttp.config.ServerConfig;
 import config.AppLifespan;
@@ -15,7 +15,6 @@ import handler.BusinessExceptionHandler;
 import handler.DataBaseExceptionHandler;
 import handler.StructureExceptionHandler;
 import service.OAuthClient;
-import service.internal.AdminProjectControlService;
 import util.RedisUtil;
 
 import java.net.http.HttpClient;
@@ -37,11 +36,11 @@ public class App {
                 .provide(RedisUtil.class, redisUtil)
                 .provide(OAuthClient.class, oAuthClient)
                 .lifespan(new AppLifespan())
-                .onStartup(ProjectExpiredScheduler::bind)
+                .onStartup(ProjectScheduler::bind)
                 .schedule(
-                    ProjectExpiredScheduler.NAME,
-                    ProjectExpiredScheduler.SCHEDULE,
-                    ProjectExpiredScheduler::run
+                    ProjectScheduler.NAME,
+                    ProjectScheduler.SCHEDULE,
+                    ProjectScheduler::run
                 )
                 // External Routers
                 .includeRouter(CategoryRouter.class)

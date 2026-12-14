@@ -202,6 +202,19 @@ public class AdminProjectControlService extends BaseService {
             return expired.size();
         });
     }
+
+    public int openReadyProject() {
+        return tx.execute(false, () -> {
+            List<Project> readyToOpen =
+                    projectRepository.findReadyToOpen(LocalDateTime.now());
+
+            for (Project project : readyToOpen) {
+                projectRepository.update(project.getId(), Map.of("state", ProjectState.IN_PROGRESS));
+            }
+
+            return readyToOpen.size();
+        });
+    }
     private void changeDonateDelivery(Long projectId) {
         List<Donate> projectDonates = donateRepository.findByRewards(rewardRepository.findByProjectId(projectId));
 
