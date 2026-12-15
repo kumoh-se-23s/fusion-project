@@ -42,12 +42,10 @@ public class UserService extends BaseService {
     private final AuthService authService;
 
     /**
-     * 로컬 유저 회원가입 (POST /user/local-register) <br>
-     * 유저(APP_USERS)와 로컬 계정(LOCAL_ACCOUNT)을 함께 만들고 기본 권한(USER)을 준 뒤, 바로 로그인된 토큰을 돌려준다 <br>
-     * 아이디 / 닉네임 / 이메일이 이미 있으면 409
+     * 로컬 회원가입을 처리하고 기본 권한 부여 후 토큰 쌍을 발급합니다.
      *
-     * @param request 계정 정보 + 유저 정보
-     * @return TokenResponse access / refresh 토큰
+     * @param request 로컬 회원가입 요청 정보
+     * @return 발급된 액세스/리프레시 토큰 응답
      */
     public TokenResponse localSignUp(LocalSignUpRequest request) {
         validateSignUp(request);
@@ -96,7 +94,11 @@ public class UserService extends BaseService {
         return authService.issueTokenPair(userId);
     }
 
-    //필수 값이 비어 있으면 400
+    /**
+     * 회원가입 요청의 필수 입력값이 비어 있지 않은지 검증합니다.
+     *
+     * @param request 로컬 회원가입 요청 정보
+     */
     private void validateSignUp(LocalSignUpRequest request) {
         if (isBlank(request.getLoginId()) || isBlank(request.getPassword())
                 || isBlank(request.getName()) || isBlank(request.getNickname()) || isBlank(request.getEmail())) {
@@ -104,16 +106,21 @@ public class UserService extends BaseService {
         }
     }
 
+    /**
+     * 문자열이 null이거나 공백만 포함되어 있는지 확인합니다.
+     *
+     * @param value 검사할 문자열
+     * @return 비어 있으면 true, 아니면 false
+     */
     private boolean isBlank(String value) {
         return value == null || value.isBlank();
     }
 
     /**
-     * 내 정보 조회 (GET /user/me) <br>
-     * 로그인한 유저 본인의 정보를 명세서의 응답 형태로 돌려준다
+     * 로그인한 사용자의 본인 정보를 조회합니다.
      *
-     * @param userId 토큰에서 꺼낸 로그인한 유저 id (믿을 수 있는 값)
-     * @return MyInfoResponse
+     * @param userId 조회할 사용자 ID
+     * @return 본인 정보 응답
      */
     public MyInfoResponse getUser(long userId) {
         return tx.execute(true, () -> {
@@ -132,12 +139,10 @@ public class UserService extends BaseService {
     }
 
     /**
-     * 유저 정보 조회 (GET /user/{user_id}) <br>
-     * 다른 유저의 공개 정보(id, 닉네임)만 돌려준다. 없으면 404 <br>
-     * 게스트도 부를 수 있으므로 이메일, 전화번호, 주소 같은 개인정보는 내보내지 않는다
+     * 특정 사용자의 공개 정보(ID, 닉네임)를 조회합니다.
      *
-     * @param userId 조회할 유저 id (주소로 들어온 값)
-     * @return UserPublicResponse
+     * @param userId 조회할 사용자 ID
+     * @return 사용자 공개 정보 응답
      */
     public UserPublicResponse getUserById(long userId) {
         return tx.execute(true, () -> {
@@ -150,12 +155,11 @@ public class UserService extends BaseService {
     }
 
     /**
-     * 내 정보 수정 (PATCH /user/me) <br>
-     * 보낸 값만 수정한다. 다른 유저가 쓰는 닉네임으로 바꾸려 하면 409
+     * 로그인한 사용자의 정보를 검증 후 부분 수정합니다.
      *
-     * @param userId  토큰에서 꺼낸 로그인한 유저 id (믿을 수 있는 값)
-     * @param request 수정할 값 (보내지 않은 값은 null)
-     * @return IdResponse 수정된 유저 id
+     * @param userId  수정할 사용자 ID
+     * @param request 수정할 사용자 정보 요청
+     * @return 수정된 사용자 ID 응답
      */
     public IdResponse updateMyInfo(long userId, UpdateUserRequest request) {
         return tx.execute(() -> {
@@ -190,12 +194,11 @@ public class UserService extends BaseService {
     }
 
     /**
-     * 계정 삭제 (회원 탈퇴) <br>
-     * 로그인한 유저 본인만 탈퇴할 수 있다. 유저를 지우면 로컬/소셜 계정은 CASCADE로 함께 지워진다
+     * 본인 소유 여부를 확인한 뒤 로컬 계정과 사용자를 삭제합니다.
      *
-     * @param userId         토큰에서 꺼낸 로그인한 유저 id (믿을 수 있는 값)
-     * @param localAccountId 요청으로 들어온 로컬 계정 id (조작될 수 있는 값)
-     * @return DeleteResponse
+     * @param userId         로그인한 사용자 ID
+     * @param localAccountId 삭제할 로컬 계정 ID
+     * @return 삭제 결과 응답
      */
     public DeleteResponse deleteLocalAccount(long userId, long localAccountId) {
         return tx.execute(() -> {
@@ -212,6 +215,12 @@ public class UserService extends BaseService {
     }
 
 
+    /**
+     * 이메일의 사용 가능 여부를 확인합니다.
+     *
+     * @param email 확인할 이메일
+     * @return 이메일 사용 가능 여부 응답
+     */
     public AvailableResponse isEmailAvailable(String email) {
         return tx.execute(true, () -> {
             boolean result = userRepository.isExistEmail(email);
@@ -219,6 +228,12 @@ public class UserService extends BaseService {
         });
     }
 
+    /**
+     * 닉네임의 사용 가능 여부를 확인합니다.
+     *
+     * @param nickname 확인할 닉네임
+     * @return 닉네임 사용 가능 여부 응답
+     */
     public AvailableResponse isNicknameAvailable(String nickname) {
         return tx.execute(true, () -> {
             boolean result = userRepository.isExistNickname(nickname);

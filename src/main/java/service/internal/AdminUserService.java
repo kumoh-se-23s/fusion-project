@@ -31,11 +31,10 @@ public class AdminUserService extends BaseService {
     private final RedisUtil redisUtil;
 
     /**
-     * 유저 전체 조회 (GET /internal/user?limit={amount}) <br>
-     * limit만큼 유저 목록을 돌려준다. limit을 안 보내면 전체를 돌려준다
+     * 전체 사용자 목록을 조회합니다.
      *
-     * @param limit 조회 상한 (없으면 null, 1 이상이어야 함)
-     * @return AdminUserListResponse { users: [...] }
+     * @param limit 조회 개수 상한 (null이면 전체 조회, 1 이상)
+     * @return 사용자 목록 응답
      */
     public AdminUserListResponse getAllUsers(Integer limit) {
         if (limit != null && limit <= 0) {
@@ -54,11 +53,10 @@ public class AdminUserService extends BaseService {
     }
 
     /**
-     * 유저 단건 조회 (GET /internal/user/{user_id}) <br>
-     * 유저 한 명의 정보를 명세서의 응답 형태로 돌려준다. 없으면 404
+     * 특정 사용자의 상세 정보를 조회합니다.
      *
-     * @param userId 조회할 유저 id
-     * @return AdminUserResponse
+     * @param userId 조회할 사용자 ID
+     * @return 관리자용 사용자 정보 응답
      */
     public AdminUserResponse getUser(long userId) {
         return tx.execute(true, () -> {
@@ -67,7 +65,12 @@ public class AdminUserService extends BaseService {
         });
     }
 
-    //AppUser -> 명세서 응답 형태. 전체 조회와 단건 조회가 같은 모양을 쓴다
+    /**
+     * AppUser 도메인 객체를 관리자용 사용자 응답 DTO로 변환합니다.
+     *
+     * @param user 변환할 사용자 도메인 객체
+     * @return 관리자용 사용자 정보 응답
+     */
     private AdminUserResponse toUserResponse(AppUser user) {
         return AdminUserResponse.builder()
                 .userId(user.getId())
@@ -82,12 +85,11 @@ public class AdminUserService extends BaseService {
     }
 
     /**
-     * 유저 수정 (PATCH /internal/user/{user_id}) <br>
-     * 관리자가 유저 정보를 수정한다. 보낸 값만 수정하고, 다른 유저가 쓰는 닉네임/이메일로 바꾸려 하면 409
+     * 관리자 권한으로 사용자 정보를 중복 검증 후 부분 수정합니다.
      *
-     * @param userId  수정할 유저 id
-     * @param request 수정할 값 (보내지 않은 값은 null)
-     * @return IdResponse 수정된 유저 id
+     * @param userId  수정할 사용자 ID
+     * @param request 수정할 사용자 정보 요청
+     * @return 수정된 사용자 ID 응답
      */
     public IdResponse editUser(long userId, AdminUpdateUserRequest request) {
         return tx.execute(() -> {
@@ -114,6 +116,12 @@ public class AdminUserService extends BaseService {
         });
     }
 
+    /**
+     * 사용자를 삭제하고 Redis에 저장된 해당 사용자의 토큰을 제거합니다.
+     *
+     * @param userId 삭제할 사용자 ID
+     * @return 삭제 결과 응답
+     */
     public DeleteResponse deleteUser(long userId) {
         DeleteResponse response = tx.execute(() -> {
             if (!userRepository.isExistById(userId)) {

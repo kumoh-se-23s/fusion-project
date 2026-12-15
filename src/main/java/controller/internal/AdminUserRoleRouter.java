@@ -17,15 +17,21 @@ import service.internal.AdminUserRoleService;
 public class AdminUserRoleRouter extends BaseRouter {
     private final AdminUserRoleService adminUserRoleService;
 
+    /**
+     * AdminUserRoleRouter 생성자입니다.
+     *
+     * @param adminUserRoleService 관리자 유저 권한 서비스
+     */
     public AdminUserRoleRouter(AdminUserRoleService adminUserRoleService) {
         super("/internal/user");
         this.adminUserRoleService = adminUserRoleService;
     }
 
     /**
-     * 유저 권한 조회 (GET /internal/user/{user_id}/role)
-     * @param userId 조회할 유저 id
-     * @return 유저가 가진 권한 목록
+     * 특정 사용자가 보유한 권한 목록을 조회합니다.
+     *
+     * @param userId 조회할 사용자 ID
+     * @return 사용자 권한 목록 응답
      */
     @Get("/{user_id}/role")
     public UserRoleResponse getRoleByUser(@Path("user_id") long userId) {
@@ -33,10 +39,11 @@ public class AdminUserRoleRouter extends BaseRouter {
     }
 
     /**
-     * 유저 권한 부여 (POST /internal/user/{user_id}/role/{role})
-     * @param userId 권한을 줄 유저 id
-     * @param role   줄 권한 이름 (USER / MAKER / ADMIN)
-     * @return 만들어진 유저-권한 연결 id
+     * 특정 사용자에게 권한을 부여합니다.
+     *
+     * @param userId 권한을 부여할 사용자 ID
+     * @param role   부여할 권한
+     * @return 생성된 사용자-권한 연결 ID 응답
      */
     @Post("/{user_id}/role/{role}")
     public IdResponse assignRole(@Path("user_id") long userId, @Path("role") Role role) {
@@ -44,10 +51,11 @@ public class AdminUserRoleRouter extends BaseRouter {
     }
 
     /**
-     * 유저 권한 회수 (DELETE /internal/user/{user_id}/role/{role})
-     * @param userId 권한을 뺄 유저 id
-     * @param role   뺄 권한 이름 (USER / MAKER / ADMIN)
-     * @return 삭제 여부
+     * 특정 사용자의 권한을 회수합니다.
+     *
+     * @param userId 권한을 회수할 사용자 ID
+     * @param role   회수할 권한
+     * @return 삭제 결과 응답
      */
     @Delete("/{user_id}/role/{role}")
     public DeleteResponse removeRole(@Path("user_id") long userId, @Path("role") Role role) {
