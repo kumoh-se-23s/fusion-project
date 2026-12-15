@@ -17,17 +17,19 @@ import service.BaseService;
 
 import java.util.List;
 
-/**
- * 관리자가 카테고리를 관리, 조회하는 서비스 클래스
- * 카테고리 관련 API는 그 수가 적으므로 클래스 분리를 진행하지 않았다
- * @since 2026-11-05
- * @author 김민규
- * @version 1.0
-**/
+
 @RequiredArgsConstructor
 public class AdminCategoryService extends BaseService {
     private final CategoryRepository categoryRepository;
 
+    /**
+     * 카테고리 등록.
+     *
+     * @param dto 카테고리 생성 정보
+     * @return 생성된 카테고리 ID
+     * @throws NotNullException 카테고리명이 null일 때
+     * @throws AlreadyExistException 이미 존재하는 이름일 때
+     */
     public IdResponse createCategory(CategoryRequest dto) {
         return tx.execute(() -> {
             Category category = Serializer.toDomain(dto, Category.class);
@@ -42,6 +44,13 @@ public class AdminCategoryService extends BaseService {
         });
     }
 
+    /**
+     * 카테고리 단건 조회.
+     *
+     * @param categoryId 카테고리 ID
+     * @return 카테고리 정보
+     * @throws NotFoundException 카테고리가 없을 때
+     */
     public SingleDataResponse<CategoryData> getCategory(long categoryId) {
         return tx.execute(true, () -> {
 
@@ -52,6 +61,12 @@ public class AdminCategoryService extends BaseService {
 
         });
     }
+    /**
+     * 전체 카테고리 목록 조회.
+     *
+     * @param limit 최대 조회 개수
+     * @return 카테고리 목록
+     */
     public DataCollectionResponse<CategoryData> getAllCategory(Integer limit) {
         return tx.execute(true, () -> {
             List<Category> categories = categoryRepository.findAll(limit);
@@ -63,6 +78,15 @@ public class AdminCategoryService extends BaseService {
         });
     }
 
+    /**
+     * 카테고리 수정.
+     *
+     * @param categoryId 카테고리 ID
+     * @param dto 수정할 카테고리 정보
+     * @return 수정된 카테고리 ID
+     * @throws AlreadyExistException 중복된 카테고리명일 때
+     * @throws NotFoundException 카테고리가 없을 때
+     */
     public IdResponse editCategory(Long categoryId, CategoryRequest dto) {
         return tx.execute(false, () -> {
 
@@ -78,6 +102,13 @@ public class AdminCategoryService extends BaseService {
         });
     }
 
+    /**
+     * 카테고리 삭제.
+     *
+     * @param categoryId 카테고리 ID
+     * @return 삭제 성공 여부
+     * @throws NotFoundException 카테고리가 없을 때
+     */
     public DeleteResponse deleteCategory(Long categoryId) {
         return tx.execute(false, () ->{
             if (!categoryRepository.isExistById(categoryId)) {

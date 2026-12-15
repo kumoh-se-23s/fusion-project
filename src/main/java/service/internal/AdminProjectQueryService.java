@@ -2,7 +2,6 @@ package service.internal;
 
 import constant.AdminProjectSearchType;
 import constant.ProjectState;
-import constant.Role;
 import exception.InvalidSearchTypeException;
 import exception.NotFoundException;
 import exception.NotMakerException;
@@ -23,15 +22,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
-/**
- * 관리자 권한으로 프로젝트를 조회하는 서비스 클래스
- * @since 2026-11-08
- * @author 김민규
- * @version 1.1
- *
- * @version 1.0 기본 조회 메소드 추가
- * @version 1.1 전체 조회 조건 추가
-**/
 
 @RequiredArgsConstructor
 public class AdminProjectQueryService extends BaseService {
@@ -41,8 +31,21 @@ public class AdminProjectQueryService extends BaseService {
     private final RewardRepository rewardRepository;
     private final DonateRepository donateRepository;
     private final UserRoleRelationRepository userRoleRelationRepository;
-    private final UserRoleRepository userRoleRepository;
 
+    /**
+     * 관리자용 프로젝트 조건 검색.
+     *
+     * @param title 제목 검색어
+     * @param makerNickName 유저 닉네임
+     * @param categoryName 카테고리명
+     * @param stateList 프로젝트 상태 목록
+     * @param limit 최대 조회 개수
+     * @param searchType 정렬 기준
+     * @return 프로젝트 목록
+     * @throws NotFoundException 조회 결과가 없을 때
+     * @throws NotMakerException 유저 역할 정보가 없을 때
+     * @throws InvalidSearchTypeException 지원하지 않는 정렬 기준일 때
+     */
     public DataCollectionResponse<ProjectData> getAllProject(
             String title,
             String makerNickName,
@@ -123,6 +126,9 @@ public class AdminProjectQueryService extends BaseService {
                     .build();
         });
     }
+    /**
+     * 프로젝트 목표 달성률 계산.
+     */
     private BigDecimal achievementRate(Project project) {
         BigDecimal purpose = project.getPurposeAmount();
         if (purpose == null || purpose.signum() == 0) {
@@ -131,6 +137,9 @@ public class AdminProjectQueryService extends BaseService {
         return project.getDonateAmount().divide(purpose, 4, RoundingMode.HALF_UP);
     }
 
+    /**
+     * 달성률 기준 프로젝트 정렬.
+     */
     private List<Project> sortByAchievementRate(List<Project> projectList, AdminProjectSearchType projectSearchType, Integer limit) {
         Comparator<Project> comparator = Comparator.comparing(this::achievementRate);
 
@@ -146,6 +155,9 @@ public class AdminProjectQueryService extends BaseService {
                 .toList();
     }
 
+    /**
+     * 후원 건수 기준 프로젝트 정렬.
+     */
     private List<Project> sortBySupporterCount(List<Project> projectList, AdminProjectSearchType projectSearchType, Integer limit) {
         List<Reward> rewardList = rewardRepository.findByProjects(projectList);
         List<Donate> donateList = donateRepository.findByRewards(rewardList);
@@ -170,6 +182,13 @@ public class AdminProjectQueryService extends BaseService {
                 .toList();
     }
 
+    /**
+     * 프로젝트 단건 조회.
+     *
+     * @param projectId 프로젝트 ID
+     * @return 프로젝트 상세 정보
+     * @throws NotFoundException 프로젝트가 없을 때
+     */
     public SingleDataResponse<ProjectData> getProject(Long projectId) {
         return tx.execute(true, () -> {
             Project project = projectRepository.findById(projectId)
@@ -181,6 +200,12 @@ public class AdminProjectQueryService extends BaseService {
         });
     }
 
+    /**
+     * 전체 프로젝트 목록 조회.
+     *
+     * @param limit 최대 조회 개수
+     * @return 프로젝트 목록
+     */
     public DataCollectionResponse<ProjectData> getAllProject(Integer limit) {
         return tx.execute(true, () -> {
             List<Project> projectList = projectRepository.findAll(limit);
@@ -192,6 +217,12 @@ public class AdminProjectQueryService extends BaseService {
         });
     }
 
+    /**
+     * 승인 대기 프로젝트 목록 조회.
+     *
+     * @param limit 최대 조회 개수
+     * @return 승인 대기 프로젝트 목록
+     */
     public DataCollectionResponse<ProjectData> getPendingProject(Integer limit) {
         return tx.execute(true, () -> {
             List<Project> projectList = projectRepository.findByPending(limit);

@@ -21,12 +21,6 @@ import java.util.Map;
 import java.util.Optional;
 
 
-/**
- * 관리자 권한으로 프로젝트를 관리하는 서비스 클래스
- * @since 2026-11-08 완성
- * @author 김민규
- * @version 1.0
-**/
 @RequiredArgsConstructor
 public class AdminProjectControlService extends BaseService {
     private final ProjectRepository projectRepository;
@@ -38,7 +32,14 @@ public class AdminProjectControlService extends BaseService {
     private final UserRoleRelationRepository userRoleRelationRepository;
     private final UserRoleRepository userRoleRepository;
 
-    //4. 관리자가 메이커의 프로젝트 승인
+    /**
+     * 승인 대기 프로젝트 승인 처리.
+     *
+     * @param projectId 프로젝트 ID
+     * @return 승인된 프로젝트 ID
+     * @throws NotFoundException 프로젝트가 없을 때
+     * @throws NotPendingProjectException 승인 대기 상태가 아닐 때
+     */
     public IdResponse updateProjectApprove(Long projectId) {
         return tx.execute(false, () -> {
             Project project = projectRepository.findById(projectId)
@@ -67,6 +68,15 @@ public class AdminProjectControlService extends BaseService {
             return new IdResponse(approved.getId());
         });
     }
+    /**
+     * 관리자 프로젝트 등록.
+     *
+     * @param request 프로젝트 생성 정보
+     * @return 생성된 프로젝트 ID
+     * @throws NotFoundException 메이커나 카테고리가 없을 때
+     * @throws NotNullException 시작일 또는 종료일이 null일 때
+     * @throws OutOfRangeException 시작일·종료일 범위가 잘못됐을 때
+     */
     public IdResponse createProject(AdminProjectRequest request) {
         return tx.execute(false, () -> {
 
@@ -104,6 +114,14 @@ public class AdminProjectControlService extends BaseService {
     }
 
 
+    /**
+     * 관리자 프로젝트 수정.
+     *
+     * @param projectId 프로젝트 ID
+     * @param request 수정할 정보
+     * @return 수정된 프로젝트 ID
+     * @throws NotFoundException 프로젝트, 카테고리 또는 메이커가 없을 때
+     */
     public IdResponse editProject(Long projectId, AdminProjectRequest request) {
         return tx.execute(false, () -> {
             Map<String, Object> dtoMap = new HashMap<>();
@@ -143,6 +161,12 @@ public class AdminProjectControlService extends BaseService {
             );
         });
     }
+    /**
+     * 프로젝트 삭제.
+     *
+     * @param projectId 프로젝트 ID
+     * @return 삭제 성공 여부
+     */
     public DeleteResponse deleteProject(Long projectId) {
         return tx.execute(false, () -> {
             if (projectRepository.isExistById(projectId)) {
@@ -153,6 +177,13 @@ public class AdminProjectControlService extends BaseService {
         });
     }
 
+    /**
+     * 프로젝트의 좋아요/싫어요 이력 일괄 삭제.
+     *
+     * @param projectId 프로젝트 ID
+     * @return 삭제 성공 여부
+     * @throws NotFoundException 프로젝트가 없을 때
+     */
     public DeleteResponse deleteProjectAllLikes(Long projectId) {
         return tx.execute(() -> {
             boolean result = true;
@@ -182,6 +213,11 @@ public class AdminProjectControlService extends BaseService {
         });
     }
 
+    /**
+     * 마감일이 지난 프로젝트 일괄 종료 처리.
+     *
+     * @return 처리된 프로젝트 수
+     */
     public int closeExpiredProject() {
         return tx.execute(false, () -> {
             List<Project> expired =
@@ -203,6 +239,11 @@ public class AdminProjectControlService extends BaseService {
         });
     }
 
+    /**
+     * 시작일이 지난 프로젝트 일괄 시작 처리.
+     *
+     * @return 처리된 프로젝트 수
+     */
     public int openReadyProject() {
         return tx.execute(false, () -> {
             List<Project> readyToOpen =
@@ -215,6 +256,10 @@ public class AdminProjectControlService extends BaseService {
             return readyToOpen.size();
         });
     }
+
+    /**
+     * 해당 프로젝트 후원 내역의 배송 상태를 완료로 일괄 변경.
+     */
     private void changeDonateDelivery(Long projectId) {
         List<Donate> projectDonates = donateRepository.findByRewards(rewardRepository.findByProjectId(projectId));
 

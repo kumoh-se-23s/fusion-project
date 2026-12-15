@@ -12,16 +12,18 @@ import service.BaseService;
 
 import java.util.List;
 
-/**
- * 관리자가 리뷰를 조회하는 서비스 클래스
- * @since 2026-11-09
- * @author 김민규
- * @version 1.0
-**/
+
 @RequiredArgsConstructor
 public class AdminReviewQueryService extends BaseService {
     private final ReviewRepository reviewRepository;
 
+    /**
+     * 리뷰 단건 조회.
+     *
+     * @param reviewId 리뷰 ID
+     * @return 리뷰 상세 정보
+     * @throws NotFoundException 리뷰가 없을 때
+     */
     public SingleDataResponse<ReviewData> getReview(Long reviewId) {
         return tx.execute(true, () -> {
             Review review = reviewRepository.findById(reviewId)
@@ -33,6 +35,12 @@ public class AdminReviewQueryService extends BaseService {
         });
     }
 
+    /**
+     * 전체 리뷰 목록 조회.
+     *
+     * @param limit 최대 조회 개수
+     * @return 리뷰 목록
+     */
     public DataCollectionResponse<ReviewData> getAllReviews(Integer limit) {
         return tx.execute(true, () -> {
             List<Review> reviewList = reviewRepository.findAll(limit);
