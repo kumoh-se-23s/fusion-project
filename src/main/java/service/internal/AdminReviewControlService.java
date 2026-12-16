@@ -13,15 +13,11 @@ import service.BaseService;
 import util.ImageCompressor;
 
 import java.math.BigDecimal;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * 관리자가 리뷰를 관리하는 서비스 클래스
- * @since 2026-11-09
- * @author 김민규
- * @version 1.0
-**/
+
 @RequiredArgsConstructor
 public class AdminReviewControlService extends BaseService {
     private static final BigDecimal MIN_RATING = new BigDecimal("0.0");
@@ -32,6 +28,14 @@ public class AdminReviewControlService extends BaseService {
     private final UserRepository userRepository;
     private final RewardRepository rewardRepository;
 
+    /**
+     * 관리자 리뷰 등록.
+     *
+     * @param dto 리뷰 생성 정보
+     * @return 생성된 리뷰 ID
+     * @throws NotFoundException 유저나 리워드가 없을 때
+     * @throws OutOfRangeException 평점이 0.0~5.0 범위를 벗어났을 때
+     */
     public IdResponse createReview(AdminReviewRequest dto) {
         return tx.execute(false, () -> {
             AppUser user = userRepository.findById(dto.getUserId())
@@ -58,19 +62,32 @@ public class AdminReviewControlService extends BaseService {
         });
     }
 
+    /**
+     * 관리자 리뷰 수정.
+     *
+     * @param reviewId 리뷰 ID
+     * @param dto 수정할 리뷰 정보
+     * @return 수정된 리뷰 ID
+     * @throws NotFoundException 리뷰나 리워드가 없을 때
+     * @throws OutOfRangeException 평점이 0.0~5.0 범위를 벗어났을 때
+     */
     public IdResponse editReview(Long reviewId, AdminReviewRequest dto) {
         return tx.execute(false, () -> {
-            Map<String, Object> dtoMap = dto.getRequest().toUpdateMap();
+            Map<String, Object> dtoMap = new HashMap<>();
 
             if (dto.getRewardId() != null) {
-                if (dto.getRequest().getImgFile() != null && dto.getRequest().getImgFile().length != 0) {
-                    dto.getRequest().setImgFile(ImageCompressor.compressImage(dto.getRequest().getImgFile()));
-                }
                 Reward reward = rewardRepository.findById(dto.getRewardId())
                         .orElseThrow(() -> new NotFoundException("Not Exist Reward"));
 
-
                 dtoMap.put("reward", reward);
+            }
+
+            if (dto.getRequest() != null) {
+                if (dto.getRequest().getImgFile() != null && dto.getRequest().getImgFile().length != 0) {
+                    dto.getRequest().setImgFile(ImageCompressor.compressImage(dto.getRequest().getImgFile()));
+                }
+
+                dtoMap.putAll(dto.getRequest().toUpdateMap());
             }
 
             BigDecimal rating = dto.getRequest().getRating();
@@ -84,6 +101,13 @@ public class AdminReviewControlService extends BaseService {
         });
     }
 
+    /**
+     * 관리자 리뷰 삭제.
+     *
+     * @param reviewId 리뷰 ID
+     * @return 삭제 성공 여부
+     * @throws NotFoundException 리뷰가 없을 때
+     */
     public DeleteResponse deleteReview(Long reviewId) {
         return tx.execute(false, () ->{
             if (!reviewRepository.isExistById(reviewId)) {
@@ -96,6 +120,13 @@ public class AdminReviewControlService extends BaseService {
         });
     }
 
+    /**
+     * 리뷰의 좋아요/싫어요 이력 일괄 삭제.
+     *
+     * @param reviewId 리뷰 ID
+     * @return 삭제 성공 여부
+     * @throws NotFoundException 리뷰가 없을 때
+     */
     public DeleteResponse deleteReviewAllLikes(Long reviewId) {
         return tx.execute(() -> {
             boolean result = true;

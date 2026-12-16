@@ -1,6 +1,5 @@
 package service.external;
 
-import constant.AdminProjectSearchType;
 import constant.CategorySearchType;
 import constant.ProjectState;
 import exception.InvalidSearchTypeException;
@@ -8,11 +7,8 @@ import exception.NotFoundException;
 import lombok.RequiredArgsConstructor;
 import model.Serializer;
 import model.domain.Category;
-import model.domain.Donate;
 import model.domain.Project;
-import model.domain.Reward;
 import model.dto.CategoryData;
-import model.dto.ProjectData;
 import model.dto.response.DataCollectionResponse;
 import repository.CategoryRepository;
 import repository.Order;
@@ -31,6 +27,15 @@ public class CategoryService extends BaseService {
     private final CategoryRepository categoryRepository;
     private final ProjectRepository projectRepository;
 
+    /**
+     * 전체 카테고리 목록 조회.
+     *
+     * @param limit 최대 조회 개수
+     * @param searchType 정렬 기준
+     * @return 카테고리 목록
+     * @throws NotFoundException 조회된 카테고리가 없을 때
+     * @throws InvalidSearchTypeException 지원하지 않는 정렬 기준일 때
+     */
     public DataCollectionResponse<CategoryData> getAllCategory(Integer limit, String searchType) {
         return tx.execute(true, () -> {
             Integer limitValue = limit;
@@ -70,6 +75,9 @@ public class CategoryService extends BaseService {
         });
     }
 
+    /**
+     * 프로젝트 수 기준으로 카테고리 정렬.
+     */
     private List<Category> sortByProjectCount(
             List<Category> categoryList,
             CategorySearchType categorySearchType,

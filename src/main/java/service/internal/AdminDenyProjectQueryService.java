@@ -13,17 +13,19 @@ import service.BaseService;
 
 import java.util.List;
 
-/**
- * 관리자가 거절된 펀딩을 조회하는 서비스 클래스
- * @since 2026-11-09
- * @author 김민규
- * @version 1.0
-**/
+
 @RequiredArgsConstructor
 public class AdminDenyProjectQueryService extends BaseService {
     private final DenyProjectRepository denyProjectRepository;
     private final ProjectRepository projectRepository;
 
+    /**
+     * 프로젝트 거절 이력 단건 조회.
+     *
+     * @param denyProjectId 거절 이력 ID
+     * @return 거절 이력 정보
+     * @throws NotFoundException 거절 이력이 없을 때
+     */
     public SingleDataResponse<DenyProjectData> getDenyProject(Long denyProjectId) {
         return tx.execute(true, () -> {
             DenyProject denyProject = denyProjectRepository.findById(denyProjectId)
@@ -35,6 +37,12 @@ public class AdminDenyProjectQueryService extends BaseService {
         });
     }
 
+    /**
+     * 전체 프로젝트 거절 이력 조회.
+     *
+     * @param limit 최대 조회 개수
+     * @return 거절 이력 목록
+     */
     public DataCollectionResponse<DenyProjectData> getAllDenyProject(int limit) {
         return tx.execute(true, () -> {
             List<DenyProject> denyProjectList = denyProjectRepository.findAll(limit);
@@ -45,6 +53,13 @@ public class AdminDenyProjectQueryService extends BaseService {
                     .build();
         });
     }
+    /**
+     * 특정 프로젝트의 거절 이력 목록 조회.
+     *
+     * @param projectId 프로젝트 ID
+     * @return 거절 이력 목록
+     * @throws NotFoundException 프로젝트가 없을 때
+     */
     public DataCollectionResponse<DenyProjectData> getDenyProjectByProject(Long projectId) {
         return tx.execute(true, () -> {
 

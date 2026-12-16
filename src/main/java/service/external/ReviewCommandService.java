@@ -18,12 +18,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
-/**
- * 일반유저가 리뷰를 관리하는 서비스 클래스
- * @since 2026-11-05
- * @author 김민규
- * @version 1.0
-**/
+
 @RequiredArgsConstructor
 public class ReviewCommandService extends BaseService {
     private static final BigDecimal MIN_RATING = new BigDecimal("0.0");
@@ -34,7 +29,17 @@ public class ReviewCommandService extends BaseService {
     private final DonateRepository donateRepository;
     private final RewardRepository rewardRepository;
 
-    //9. 리뷰 생성
+    /**
+     * 리워드 리뷰 작성.
+     *
+     * @param dto 리뷰 생성 정보
+     * @param userId 작성자 ID
+     * @return 생성된 리뷰 ID
+     * @throws NotFoundException 유저나 리워드가 없을 때
+     * @throws NotCompleteProjectException 프로젝트 미완료 또는 배송 전일 때
+     * @throws AlreadyExistException 이미 리뷰를 작성했을 때
+     * @throws OutOfRangeException 평점이 0.0~5.0 범위를 벗어났을 때
+     */
     public IdResponse createReview(CreateReviewRequest dto, Long userId) {
         return tx.execute(false, () -> {
             AppUser user = userRepository.findById(userId)
@@ -81,6 +86,17 @@ public class ReviewCommandService extends BaseService {
         });
     }
 
+    /**
+     * 본인 리뷰 수정.
+     *
+     * @param userId 유저 ID
+     * @param reviewId 리뷰 ID
+     * @param request 수정할 리뷰 정보
+     * @return 수정된 리뷰 ID
+     * @throws NotFoundException 리뷰가 없을 때
+     * @throws InvalidUserException 작성자가 아닐 때
+     * @throws OutOfRangeException 평점이 0.0~5.0 범위를 벗어났을 때
+     */
     public IdResponse editReview(Long userId, Long reviewId, ReviewDataRequest request) {
         return tx.execute(false, () -> {
             Review review = reviewRepository.findById(reviewId)
@@ -109,6 +125,15 @@ public class ReviewCommandService extends BaseService {
         });
     }
 
+    /**
+     * 본인 리뷰 삭제.
+     *
+     * @param userId 유저 ID
+     * @param reviewId 리뷰 ID
+     * @return 삭제 성공 여부
+     * @throws NotFoundException 리뷰가 없을 때
+     * @throws InvalidUserException 작성자가 아닐 때
+     */
     public DeleteResponse deleteReview(Long userId, Long reviewId) {
         return tx.execute(false, () -> {
             Review review = reviewRepository.findById(reviewId)

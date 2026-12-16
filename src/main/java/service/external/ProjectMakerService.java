@@ -27,15 +27,7 @@ import util.ImageCompressor;
 import java.time.LocalDate;
 import java.util.*;
 
-/**
- * 유저(메이커)가 프로젝트를 관리하는 서비스 클래스
- * @since 2026-11-05
- * @author 김민규
- * @version 1.2
- *
- * @version 1.1 Edit에서 user id 체크 기능 추가
- * @version 1.2 메이커가 자신이 만든 프로젝트별 전체 리워드 정보를 조회할 수 있도록 변경
-**/
+
 @RequiredArgsConstructor
 public class ProjectMakerService extends BaseService {
     private final ProjectRepository projectRepository;
@@ -45,7 +37,12 @@ public class ProjectMakerService extends BaseService {
     private final CategoryRepository categoryRepository;
     private final DenyProjectRepository denyProjectRepository;
 
-    //1.프로젝트의 리워드 정보와 리워드별 후원자 배송지
+    /**
+     * 메이커의 전체 프로젝트별 리워드 및 후원자 배송지 목록 조회.
+     *
+     * @param makerId 메이커 ID
+     * @return 프로젝트별 리워드 및 후원자 배송지 목록
+     */
     public DataCollectionResponse<ProjectRewardResponse> getProjectsByReward(Long makerId) {
         return tx.execute(true, () -> {
             List<Project> projectList = projectRepository.findByUserId(makerId);
@@ -108,7 +105,16 @@ public class ProjectMakerService extends BaseService {
         });
     }
 
-    //2. 프로젝트 기본 정보 등록
+    /**
+     * 프로젝트 등록.
+     *
+     * @param makerId 메이커 ID
+     * @param request 프로젝트 생성 정보
+     * @return 생성된 프로젝트 ID
+     * @throws NotFoundException 메이커나 카테고리가 없을 때
+     * @throws NotNullException 시작일 또는 종료일이 null일 때
+     * @throws OutOfRangeException 시작일·종료일 범위가 잘못됐을 때
+     */
     public IdResponse createProject(Long makerId, CreateProjectRequest request) {
         return tx.execute(false, () -> {
 
@@ -144,6 +150,16 @@ public class ProjectMakerService extends BaseService {
         });
     }
 
+    /**
+     * 메이커 본인 프로젝트 수정.
+     *
+     * @param makerId 메이커 ID
+     * @param projectId 프로젝트 ID
+     * @param request 수정할 정보
+     * @return 수정된 프로젝트 ID
+     * @throws NotFoundException 프로젝트나 카테고리가 없을 때
+     * @throws InvalidUserException 본인 프로젝트가 아닐 때
+     */
     public IdResponse editProject(Long makerId, Long projectId, EditProjectRequest request) {
         return tx.execute(false, () -> {
             Project project =  projectRepository.findById(projectId)
@@ -178,6 +194,12 @@ public class ProjectMakerService extends BaseService {
             );
         });
     }
+    /**
+     * 메이커가 등록한 프로젝트 목록 조회.
+     *
+     * @param makerId 메이커 ID
+     * @return 프로젝트 목록
+     */
     public DataCollectionResponse<ProjectData> getMakerProject(Long makerId) {
         return tx.execute(true, () -> {
             List<ProjectData> dtoList = Serializer.toDataList(projectRepository.findByUserId(makerId), ProjectData.class);
@@ -189,6 +211,16 @@ public class ProjectMakerService extends BaseService {
         });
     }
 
+    /**
+     * 메이커 본인 프로젝트 삭제.
+     *
+     * @param makerId 메이커 ID
+     * @param projectId 프로젝트 ID
+     * @return 삭제 성공 여부
+     * @throws NotFoundException 프로젝트가 없을 때
+     * @throws InvalidUserException 본인 프로젝트가 아닐 때
+     * @throws DonateExistException 후원 내역이 존재할 때
+     */
     public DeleteResponse deleteMakerSelfProject(Long makerId, Long projectId) {
         return tx.execute(false, () -> {
             Project project =  projectRepository.findById(projectId)
@@ -207,6 +239,12 @@ public class ProjectMakerService extends BaseService {
         });
     }
 
+    /**
+     * 메이커 프로젝트의 거절 사유 목록 조회.
+     *
+     * @param makerId 메이커 ID
+     * @return 거절 사유 목록
+     */
     public DataCollectionResponse<DenyProjectData> getAllDenyProjects(Long makerId) {
         return tx.execute(true, () -> {
             List<Project> projectList = projectRepository.findByUserId(makerId);
@@ -223,6 +261,15 @@ public class ProjectMakerService extends BaseService {
                     .build();
         });
     }
+    /**
+     * 특정 프로젝트의 리워드별 후원자 배송지 조회.
+     *
+     * @param makerId 메이커 ID
+     * @param projectId 프로젝트 ID
+     * @return 프로젝트 리워드 및 후원자 배송지 정보
+     * @throws NotFoundException 프로젝트가 없을 때
+     * @throws InvalidUserException 본인 프로젝트가 아닐 때
+     */
     public SingleDataResponse<ProjectRewardResponse> getProjectDonateAddress(Long makerId, Long projectId) {
         return tx.execute(true, () -> {
             Project project = projectRepository.findById(projectId)
@@ -239,7 +286,6 @@ public class ProjectMakerService extends BaseService {
             List<RewardDonateResponse> rewardDonateResponses = new ArrayList<>();
 
             for (Donate donate : donateList) {
-                //탈퇴한 사용자의 후원은 배송지가 없으므로 제외
                 if (donate.getUser() == null) {
                     continue;
                 }

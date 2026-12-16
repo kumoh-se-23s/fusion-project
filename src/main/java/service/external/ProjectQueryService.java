@@ -1,6 +1,5 @@
 package service.external;
 
-import constant.AdminProjectSearchType;
 import constant.ProjectSearchType;
 import constant.ProjectState;
 import constant.Role;
@@ -18,21 +17,11 @@ import model.dto.response.SingleDataResponse;
 import repository.*;
 import service.BaseService;
 
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.*;
-import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
-/**
- * 일반유저가 프로젝트룰 조회하는 서비스 클래스
- * @since 2026-11-08
- * @author 김민규
- * @version 1.1
- *
- * @version 1.0 기본 조회 기능 추가
- * @version 1.1 전체 필터링 조회 기능 추가
-**/
+
 @RequiredArgsConstructor
 public class ProjectQueryService extends BaseService {
     private final ProjectRepository projectRepository;
@@ -41,6 +30,7 @@ public class ProjectQueryService extends BaseService {
     private final DonateRepository donateRepository;
     private final UserRoleRelationRepository userRoleRelationRepository;
 
+    //검색 허용할 프로젝트 상태 Set
     private final static Set<ProjectState> ALLOWED_QUERY_STATE =
             EnumSet.of(
                     ProjectState.APPROVED,
@@ -50,7 +40,11 @@ public class ProjectQueryService extends BaseService {
                     ProjectState.CANCELED
             );
 
-     //6. 전체 프로젝트 조회
+    /**
+     * 전체 프로젝트 목록 조회.
+     *
+     * @return 전체 프로젝트 목록
+     */
     public DataCollectionResponse<ProjectData> getAllProject() {
         return tx.execute(true, () -> {
             List<ProjectData> dtos = new ArrayList<>();
@@ -66,7 +60,20 @@ public class ProjectQueryService extends BaseService {
         });
     }
 
-    //7. 프로젝트 필터링. 목록이 null이거나 비어 있으면 그 조건은 적용하지 않는다
+    /**
+     * 조건별 프로젝트 필터링 조회.
+     *
+     * @param title 제목 검색어
+     * @param makerNickName 메이커 닉네임
+     * @param categoryName 카테고리명
+     * @param stateList 프로젝트 상태 목록
+     * @param limit 최대 조회 개수
+     * @param searchType 정렬 기준
+     * @return 프로젝트 목록
+     * @throws InvalidStateException 허용되지 않는 상태가 포함된 경우
+     * @throws NotFoundException 유저나 카테고리가 없을 때
+     * @throws NotMakerException 메이커 권한이 없는 유저일 때
+     */
     public DataCollectionResponse<ProjectData> getAllProject(
             String title,
             String makerNickName,
@@ -141,6 +148,13 @@ public class ProjectQueryService extends BaseService {
                     .build();
         });
     }
+    /**
+     * 프로젝트 단건 조회.
+     *
+     * @param projectId 프로젝트 ID
+     * @return 프로젝트 상세 정보
+     * @throws NotFoundException 프로젝트가 없을 때
+     */
     public SingleDataResponse<ProjectData> getProject(Long projectId) {
         return tx.execute(true, () -> {
             Project project = projectRepository.findById(projectId)
@@ -152,6 +166,12 @@ public class ProjectQueryService extends BaseService {
         });
     }
 
+    /**
+     * 전체 프로젝트 목록 조회.
+     *
+     * @param limit 최대 조회 개수
+     * @return 프로젝트 목록
+     */
     public DataCollectionResponse<ProjectData> getAllProject(Integer limit) {
         return tx.execute(true, () -> {
             List<Project> projectList = projectRepository.findAll(limit);
@@ -162,6 +182,12 @@ public class ProjectQueryService extends BaseService {
                     .build();
         });
     }
+    /**
+     * 유저가 후원한 프로젝트 목록 조회.
+     *
+     * @param userId 유저 ID
+     * @return 후원한 프로젝트 목록
+     */
     public DataCollectionResponse<ProjectData> getUserDonateProject(Long userId) {
         return tx.execute(true, () -> {
             List<Donate> userDonateList = donateRepository.findByUserId(userId);
@@ -177,6 +203,14 @@ public class ProjectQueryService extends BaseService {
         });
     }
 
+    /**
+     * 프로젝트 대표 이미지 조회.
+     *
+     * @param projectId 프로젝트 ID
+     * @return 이미지 데이터
+     * @throws NotFoundException 프로젝트가 없을 때
+     * @throws EmptyImageException 이미지가 없을 때
+     */
     public ImageData getProjectImage(Long projectId) {
         return tx.execute(true, () -> {
             Project project = projectRepository.findById(projectId)
@@ -189,6 +223,9 @@ public class ProjectQueryService extends BaseService {
         });
     }
 
+    /**
+     * 마감 전 프로젝트만 필터링 후 limit 적용.
+     */
     private List<Project> sortByEndDate(List<Project> projectList, Integer limit) {
         LocalDateTime now = LocalDateTime.now();
 

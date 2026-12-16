@@ -18,12 +18,6 @@ import service.BaseService;
 import java.util.Optional;
 
 
-/**
- * 프로젝트의 좋아요를 관리하는 서비스 클래스
- * @since 2026-11-05 완성
- * @author 김민규
- * @version 1.0
-**/
 @RequiredArgsConstructor
 public class ProjectLikeService extends BaseService {
 
@@ -31,6 +25,16 @@ public class ProjectLikeService extends BaseService {
     private final ProjectRepository projectRepository;
     private final UserRepository userRepository;
 
+    /**
+     * 프로젝트 좋아요/싫어요 등록.
+     *
+     * @param projectId 프로젝트 ID
+     * @param userId 유저 ID
+     * @param request 좋아요 타입 정보
+     * @return 생성된 좋아요 ID
+     * @throws NotFoundException 프로젝트나 유저가 없을 때
+     * @throws NotNullException likeType이 null일 때
+     */
     public IdResponse createProjectLike(Long projectId, Long userId, LikeRequest request) {
         return tx.execute(() -> {
             Project project = projectRepository.findById(projectId)
@@ -55,6 +59,16 @@ public class ProjectLikeService extends BaseService {
         });
     }
 
+    /**
+     * 프로젝트 좋아요/싫어요 수정.
+     *
+     * @param projectId 프로젝트 ID
+     * @param userId 유저 ID
+     * @param request 변경할 좋아요 타입 정보
+     * @return 수정된 좋아요 ID
+     * @throws NotFoundException 좋아요 이력이나 프로젝트가 없을 때
+     * @throws AlreadyExistException 기존과 같은 타입일 때
+     */
     public IdResponse editProjectLike(Long projectId, Long userId, LikeRequest request) {
         return tx.execute(() -> {
             ProjectLike projectLike = projectLikeRepository.findByProjectAndUser(projectId, userId).stream()
@@ -75,6 +89,14 @@ public class ProjectLikeService extends BaseService {
             return new IdResponse(projectLike.getId());
         });
     }
+    /**
+     * 프로젝트 좋아요/싫어요 취소.
+     *
+     * @param projectId 프로젝트 ID
+     * @param userId 유저 ID
+     * @return 삭제 성공 여부
+     * @throws NotFoundException 좋아요 이력이 없을 때
+     */
     public DeleteResponse deleteProjectLike(Long projectId, Long userId) {
         return tx.execute(() -> {
             ProjectLike projectLike = projectLikeRepository.findByProjectAndUser(projectId, userId).stream()
@@ -87,6 +109,9 @@ public class ProjectLikeService extends BaseService {
         });
     }
 
+    /**
+     * 프로젝트 좋아요/싫어요 카운트 증감.
+     */
     private Project updateLikeValue(Project project, Boolean likeType, int change) {
         if (likeType == null) {
             throw new NotNullException("LikeType is Null");

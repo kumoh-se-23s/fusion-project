@@ -18,18 +18,23 @@ import service.BaseService;
 import java.util.Objects;
 import java.util.Optional;
 
-/**
- * 리뷰의 좋아요를 관리하는 서비스 클래스
- * @since 2026-11-05 완성
- * @author 김민규
- * @version 1.0
-**/
+
 @RequiredArgsConstructor
 public class ReviewLikeService extends BaseService {
     private final ReviewLikeRepository reviewLikeRepository;
     private final ReviewRepository reviewRepository;
     private final UserRepository userRepository;
 
+    /**
+     * 리뷰 좋아요/싫어요 등록.
+     *
+     * @param ReviewId 리뷰 ID
+     * @param userId 유저 ID
+     * @param request 좋아요 타입 정보
+     * @return 생성된 좋아요 ID
+     * @throws NotFoundException 리뷰나 유저가 없을 때
+     * @throws NotNullException likeType이 null일 때
+     */
     public IdResponse createReviewLike(Long ReviewId, Long userId, LikeRequest request) {
         return tx.execute(() -> {
             Review review = reviewRepository.findById(ReviewId)
@@ -56,6 +61,16 @@ public class ReviewLikeService extends BaseService {
         });
     }
 
+    /**
+     * 리뷰 좋아요/싫어요 수정.
+     *
+     * @param ReviewId 리뷰 ID
+     * @param userId 유저 ID
+     * @param request 변경할 좋아요 타입 정보
+     * @return 수정된 좋아요 ID
+     * @throws NotFoundException 좋아요 이력이나 리뷰가 없을 때
+     * @throws AlreadyExistException 기존과 같은 타입일 때
+     */
     public IdResponse editReviewLike(Long ReviewId, Long userId, LikeRequest request) {
         return tx.execute(() -> {
             ReviewLike reviewLike = reviewLikeRepository.findByReviewAndUser(ReviewId, userId).stream()
@@ -75,6 +90,14 @@ public class ReviewLikeService extends BaseService {
             );
         });
     }
+    /**
+     * 리뷰 좋아요/싫어요 취소.
+     *
+     * @param ReviewId 리뷰 ID
+     * @param userId 유저 ID
+     * @return 삭제 성공 여부
+     * @throws NotFoundException 좋아요 이력이 없을 때
+     */
     public DeleteResponse deleteReviewLike(Long ReviewId, Long userId) {
         return tx.execute(() -> {
             ReviewLike reviewLike = reviewLikeRepository.findByReviewAndUser(ReviewId, userId).stream()
@@ -86,6 +109,9 @@ public class ReviewLikeService extends BaseService {
         });
     }
 
+    /**
+     * 리뷰 좋아요/싫어요 카운트 증감.
+     */
     private Review updateLikeValue(Review review, Boolean likeType, int change) {
         if (Objects.isNull(likeType)) {
             throw new NotNullException("LikeType is Null");

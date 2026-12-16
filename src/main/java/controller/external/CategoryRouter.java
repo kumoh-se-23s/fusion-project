@@ -7,12 +7,6 @@ import model.dto.response.DataCollectionResponse;
 import service.external.CategoryService;
 
 
-/**
- * 관리자 전용 카테고리 라우터
- * @author 김민규
- * @since 2026-11-14
- * @version 1.0
- */
 public class CategoryRouter extends BaseRouter {
     private final CategoryService categoryService;
 
@@ -21,6 +15,13 @@ public class CategoryRouter extends BaseRouter {
         this.categoryService = categoryService;
     }
 
+    /**
+     * 전체 카테고리 목록 조회 API.
+     *
+     * @param limit 최대 조회 개수
+     * @param searchType 정렬 기준
+     * @return 카테고리 목록
+     */
     @Get()
     public DataCollectionResponse<CategoryData> getAllCategory(
             @Query(value = "limit", required = false) Integer limit,

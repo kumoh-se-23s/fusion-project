@@ -25,7 +25,11 @@ public class UpdateUserRequest extends UpdateRequest {
 
     private String phone;
 
-    //AppUser의 필드명과 다른 postalCode를 postal로 바꿔서 넘긴다
+    /**
+     * 수정 요청 필드를 업데이트용 맵으로 변환하며, postalCode 키를 도메인 필드명인 postal로 매핑합니다.
+     *
+     * @return null이 아닌 수정 필드와 값의 맵
+     */
     @Override
     public Map<String, Object> toUpdateMap() {
         Map<String, Object> updateData = super.toUpdateMap();

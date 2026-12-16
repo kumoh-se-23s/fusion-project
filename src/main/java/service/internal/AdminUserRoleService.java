@@ -24,11 +24,11 @@ public class AdminUserRoleService extends BaseService {
     private final UserRoleRelationRepository userRoleRelationRepository;
 
     /**
-     * 유저 권한 삭제
+     * 특정 사용자에게 부여된 권한을 회수합니다.
      *
-     * @param userId
-     * @param roleName
-     * @return DeleteResponse
+     * @param userId   대상 사용자 ID
+     * @param roleName 회수할 권한
+     * @return 삭제 결과 응답
      */
     public DeleteResponse removeRole(long userId, Role roleName) {
         return tx.execute(() -> {
@@ -43,11 +43,11 @@ public class AdminUserRoleService extends BaseService {
     }
 
     /**
-     * 유저 권한 부여
+     * 특정 사용자에게 새로운 권한을 부여합니다.
      *
-     * @param userId
-     * @param roleName
-     * @return IdResponse
+     * @param userId   대상 사용자 ID
+     * @param roleName 부여할 권한
+     * @return 생성된 사용자-권한 연결 ID 응답
      */
     public IdResponse assignRole(long userId, Role roleName) {
         long relationId = tx.execute(() -> {
@@ -72,10 +72,10 @@ public class AdminUserRoleService extends BaseService {
     }
 
     /**
-     * 유저 권한 검색 <br>
-     * 있는 유저면 성공 없으면 실패
-     * @param userId
-     * @return UserRoleResponse
+     * 특정 사용자가 보유한 권한 목록을 조회합니다.
+     *
+     * @param userId 조회할 사용자 ID
+     * @return 사용자 권한 목록 응답
      */
     public UserRoleResponse getRoleByUser(long userId) {
         return tx.execute(() -> {

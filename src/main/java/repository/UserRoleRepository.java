@@ -9,7 +9,12 @@ import java.util.Optional;
 
 public class UserRoleRepository extends BaseRepositoryImpl<UserRole, Long> {
 
-    //권한 enum으로 권한 조회 (role_name 컬럼에는 enum 이름이 저장됨)
+    /**
+     * 권한 열거형 값으로 권한 엔티티를 단건 조회합니다.
+     *
+     * @param role 조회할 권한
+     * @return 일치하는 권한 정보
+     */
     public Optional<UserRole> findByRole(Role role) {
         List<UserRole> result = find(Filter.builder()
                 .conditions(Map.of("role", role))
